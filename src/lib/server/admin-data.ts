@@ -6,7 +6,7 @@ import { listMedia, signedUrl, type MediaFolder } from "./repo/media";
 
 /** Media library items for pickers (signed preview URLs, 10 min). */
 export async function mediaLibrary(folder?: MediaFolder): Promise<LibraryImage[]> {
-  return (await listMedia(folder)).map((m) => ({ key: m.key, url: m.url, name: m.name }));
+  return (await listMedia(folder)).map((m) => ({ key: m.key, url: m.url, name: m.name, kind: m.kind }));
 }
 
 /** Signed preview URLs for already-selected keys. */

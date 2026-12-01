@@ -9,7 +9,7 @@ import { primaryButton } from "./ui";
 
 const folders = ["products", "combos", "categories", "homepage", "reviews"] as const;
 
-/** Uploads images to the library (server validates type, size and session). */
+/** Uploads images (and videos for homepage) to the library (server validates type, size and session). */
 export function MediaUploader() {
   const router = useRouter();
   const [folder, setFolder] = useState<(typeof folders)[number]>("products");
@@ -26,6 +26,7 @@ export function MediaUploader() {
       const body = new FormData();
       body.set("file", file);
       body.set("folder", folder);
+      body.set("kind", folder === "homepage" ? "any" : "image");
       try {
         const res = await fetch("/api/admin/media", { method: "POST", body });
         const json = (await res.json()) as { error?: string };
@@ -40,21 +41,50 @@ export function MediaUploader() {
     router.refresh();
   };
 
+  const allowVideo = folder === "homepage";
+
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div>
-        <label htmlFor="upload-folder" className={labelClass}>Folder</label>
-        <select id="upload-folder" value={folder} onChange={(e) => setFolder(e.target.value as (typeof folders)[number])} className={inputClass}>
-          {folders.map((f) => <option key={f} value={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</option>)}
+        <label htmlFor="upload-folder" className={labelClass}>
+          Folder
+        </label>
+        <select
+          id="upload-folder"
+          value={folder}
+          onChange={(e) => setFolder(e.target.value as (typeof folders)[number])}
+          className={inputClass}
+        >
+          {folders.map((f) => (
+            <option key={f} value={f}>
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+            </option>
+          ))}
         </select>
       </div>
       <label className={`${primaryButton} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
         {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-4" />}
-        {busy ? "Uploading…" : "Upload images"}
-        <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={busy} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} className="sr-only" />
+        {busy ? "Uploading…" : allowVideo ? "Upload images or videos" : "Upload images"}
+        <input
+          type="file"
+          multiple
+          accept={
+            allowVideo
+              ? "image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm"
+              : "image/jpeg,image/png,image/webp,image/avif,image/gif"
+          }
+          disabled={busy}
+          onChange={(e) => {
+            upload(e.target.files);
+            e.target.value = "";
+          }}
+          className="sr-only"
+        />
       </label>
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={`font-sans text-sm font-semibold ${message.ok ? "text-[#2f7a3d]" : "text-burgundy"}`}>{message.text}</p>
+        <p role={message.ok ? "status" : "alert"} className={`font-sans text-sm font-semibold ${message.ok ? "text-[#2f7a3d]" : "text-burgundy"}`}>
+          {message.text}
+        </p>
       )}
     </div>
   );

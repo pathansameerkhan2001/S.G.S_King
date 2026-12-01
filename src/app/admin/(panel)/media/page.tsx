@@ -30,7 +30,9 @@ async function MediaContent({ searchParams }: { searchParams: Promise<Record<str
       <Flash params={params} />
       <Card className="mb-5">
         <MediaUploader />
-        <p className="mt-2 font-sans text-xs text-umber">JPEG, PNG, WebP, AVIF or GIF, checked on the server. Files are stored privately in S3.</p>
+        <p className="mt-2 font-sans text-xs text-umber">
+          JPEG, PNG, WebP, AVIF or GIF (plus MP4 or WebM videos in the Homepage folder), checked on the server. Files are stored privately in S3.
+        </p>
       </Card>
       <nav aria-label="Folders" className="mb-4 flex flex-wrap gap-2">
         {[undefined, ...mediaFolders].map((f) => (
@@ -54,10 +56,17 @@ async function MediaContent({ searchParams }: { searchParams: Promise<Record<str
             const uses = usage.get(m.key) ?? [];
             return (
               <li key={m.key} className="overflow-hidden rounded-2xl border border-gold/25 bg-ivory">
-                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed S3 URL */}
-                <img src={m.url} alt={m.name} loading="lazy" className="aspect-square w-full bg-cream object-cover" />
+                {m.kind === "video" ? (
+                  <video src={m.url} controls muted playsInline preload="metadata" className="aspect-square w-full bg-cream object-cover" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed S3 URL
+                  <img src={m.url} alt={m.name} loading="lazy" className="aspect-square w-full bg-cream object-cover" />
+                )}
                 <div className="space-y-1 p-3 font-sans text-xs">
-                  <p className="truncate font-semibold text-ink" title={m.key}>{m.name}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="truncate font-semibold text-ink" title={m.key}>{m.name}</p>
+                    {m.kind === "video" && <Badge tone="warn">Video</Badge>}
+                  </div>
                   <p className="text-umber">{m.folder} · {kb(m.size)} · {formatDate(m.uploadedAt)}</p>
                   {uses.length ? (
                     <p title={uses.join("\n")}><Badge tone="info">In use ({uses.length})</Badge></p>

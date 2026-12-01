@@ -16,8 +16,30 @@ const rupees = z.coerce.number().int("Whole rupees only").min(0).max(1_000_000);
 const optionalRupees = z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), rupees.optional());
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) => z.preprocess((v) => (v === "" ? undefined : v), text(max).optional());
-/** S3 object key inside the media/ prefix. */
-export const mediaKey = z.string().regex(/^media\/[a-z]+\/\d{4}\/\d{2}\/[a-zA-Z0-9-]+\.(jpg|jpeg|png|webp|avif|gif)$/, "Invalid media reference");
+/** S3 object key inside the media/ prefix (images + videos). */
+const MEDIA_FOLDER_PATTERN = "(?:products|combos|categories|homepage|reviews)";
+export const imageMediaKey = z
+  .string()
+  .regex(new RegExp(`^media/${MEDIA_FOLDER_PATTERN}/\\d{4}/\\d{2}/[a-zA-Z0-9-]+\\.(jpg|jpeg|png|webp|avif|gif)$`), "Invalid image media reference");
+export const videoMediaKey = z
+  .string()
+  .regex(new RegExp(`^media/${MEDIA_FOLDER_PATTERN}/\\d{4}/\\d{2}/[a-zA-Z0-9-]+\\.(mp4|webm)$`), "Invalid video media reference");
+export const mediaKey = z
+  .string()
+  .regex(new RegExp(`^media/${MEDIA_FOLDER_PATTERN}/\\d{4}/\\d{2}/[a-zA-Z0-9-]+\\.(jpg|jpeg|png|webp|avif|gif|mp4|webm)$`), "Invalid media reference");
+
+const hexColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex color (e.g. #650a16)");
+const isSafeHref = (value: string) => {
+  if (/^\/(?!\/)[a-zA-Z0-9\-._~:/?#[\]@!$&'()*+,;=%]*$/.test(value)) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+const safeHref = z.string().trim().max(240).refine(isSafeHref, "Must be a site path starting with / or an https:// URL");
+const optionalSafeHref = z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), safeHref.optional());
 
 export const availability = z.enum(["in_stock", "low_stock", "out_of_stock"]);
 
@@ -26,7 +48,7 @@ export const categoryInput = z.object({
   categoryId: slug,
   name: text(80).min(2, "Name is required"),
   description: text(1000).default(""),
-  imageKey: mediaKey.optional(),
+  imageKey: imageMediaKey.optional(),
   displayOrder: z.coerce.number().int().min(0).max(9999).default(0),
   visible: z.boolean().default(true),
 });
@@ -50,7 +72,7 @@ export const productInput = z.object({
   description: text(4000).default(""),
   categoryId: slug,
   variants: z.array(variantInput).min(1, "Add at least one size").max(12),
-  images: z.array(mediaKey).max(12).default([]),
+  images: z.array(imageMediaKey).max(12).default([]),
   badge: optionalText(40),
   ingredients: optionalText(2000),
   storage: optionalText(1000),
@@ -76,7 +98,7 @@ export const comboInput = z
     mrp: optionalRupees,
     packSize: optionalText(40),
     badge: optionalText(40),
-    images: z.array(mediaKey).max(12).default([]),
+    images: z.array(imageMediaKey).max(12).default([]),
     availability: availability.default("in_stock"),
     isFeatured: z.boolean().default(false),
     visible: z.boolean().default(true),
@@ -117,7 +139,82 @@ export const orderUpdateInput = z.object({
   note: optionalText(500),
 });
 
-// ---------------------------------------------------------------- settings / homepage / reviews / coupons
+// ---------------------------------------------------------------- announcement bar / hero / settings / homepage
+export const announcementItemInput = z.object({
+  id: z.string().trim().regex(/^[a-zA-Z0-9_-]{1,40}$/, "Invalid item id"),
+  label: text(120).min(1, "Announcement text is required"),
+  icon: z.enum(["none", "truck", "location"]).default("none"),
+  highlight: z.boolean().default(false),
+});
+
+export const announcementBarInput = z.object({
+  enabled: z.boolean().default(true),
+  items: z.array(announcementItemInput).max(8).default([]),
+  displayMode: z.enum(["auto", "static", "scrolling"]).default("auto"),
+  scrollDurationSeconds: z.coerce.number().int().min(12).max(60).default(32),
+  bgColor: hexColor.default("#650a16"),
+  textColor: hexColor.default("#fff9f0"),
+});
+export type AnnouncementBarItem = z.infer<typeof announcementItemInput>;
+export type AnnouncementBarConfig = z.infer<typeof announcementBarInput>;
+
+export const heroFocalPoints = ["default", "center", "top", "bottom", "left", "right"] as const;
+export const heroOverlayStrengths = ["none", "subtle", "medium", "strong"] as const;
+
+export const heroInput = z
+  .object({
+    enabled: z.boolean().default(true),
+    eyebrow: text(80).default(""),
+    headingLine1: text(100).min(1, "Hero title is required"),
+    headingLine2: text(100).default(""),
+    description: text(500).default(""),
+    primaryCtaLabel: text(50).min(1, "Primary CTA label is required"),
+    primaryCtaHref: safeHref,
+    secondaryCtaLabel: optionalText(50),
+    secondaryCtaHref: optionalSafeHref,
+    desktopMediaType: z.enum(["image", "video"]).default("image"),
+    desktopImageKey: z.preprocess((v) => (v === "" ? undefined : v), imageMediaKey.optional()),
+    desktopImageAlt: optionalText(220),
+    desktopVideoKey: z.preprocess((v) => (v === "" ? undefined : v), videoMediaKey.optional()),
+    desktopPosterKey: z.preprocess((v) => (v === "" ? undefined : v), imageMediaKey.optional()),
+    mobileMode: z.enum(["fallback", "custom"]).default("fallback"),
+    mobileMediaType: z.enum(["image", "video"]).default("image"),
+    mobileImageKey: z.preprocess((v) => (v === "" ? undefined : v), imageMediaKey.optional()),
+    mobileImageAlt: optionalText(220),
+    mobileVideoKey: z.preprocess((v) => (v === "" ? undefined : v), videoMediaKey.optional()),
+    mobilePosterKey: z.preprocess((v) => (v === "" ? undefined : v), imageMediaKey.optional()),
+    focalPoint: z.enum(heroFocalPoints).default("default"),
+    contentAlignment: z.enum(["left", "center"]).default("left"),
+    textPlacement: z.enum(["media-right", "media-left"]).default("media-right"),
+    overlayStrength: z.enum(heroOverlayStrengths).default("subtle"),
+  })
+  .superRefine((h, ctx) => {
+    if (h.desktopMediaType === "video" && !h.desktopVideoKey) {
+      ctx.addIssue({ code: "custom", path: ["desktopVideoKey"], message: "Upload or select a desktop video" });
+    }
+    if (h.mobileMode === "custom" && h.mobileMediaType === "video" && !h.mobileVideoKey) {
+      ctx.addIssue({ code: "custom", path: ["mobileVideoKey"], message: "Upload or select a mobile video" });
+    }
+    if (h.secondaryCtaLabel && !h.secondaryCtaHref) {
+      ctx.addIssue({ code: "custom", path: ["secondaryCtaHref"], message: "Enter a destination for the secondary CTA" });
+    }
+    if (h.secondaryCtaHref && !h.secondaryCtaLabel) {
+      ctx.addIssue({ code: "custom", path: ["secondaryCtaLabel"], message: "Enter a label for the secondary CTA" });
+    }
+  });
+export type HeroConfig = z.infer<typeof heroInput>;
+
+/** Legacy hero shape supported cleanly when migrating older homepage.json documents. */
+export const legacyHeroInput = z.object({
+  eyebrow: text(80).default(""),
+  heading: text(160).min(1),
+  subheading: text(500).default(""),
+  ctaLabel: text(50).min(1),
+  ctaHref: safeHref,
+  imageKey: z.preprocess((v) => (v === "" ? undefined : v), imageMediaKey.optional()),
+});
+export type LegacyHeroConfig = z.infer<typeof legacyHeroInput>;
+
 export const settingsInput = z.object({
   storeName: text(80).min(2),
   email: z.email().max(120),
@@ -129,7 +226,8 @@ export const settingsInput = z.object({
   deliveryFee: optionalRupees,
   freeDeliveryAbove: optionalRupees,
   codEnabled: z.boolean().default(false),
-  announcement: z.array(text(80)).max(6).default([]),
+  announcement: z.array(text(120)).max(8).default([]),
+  announcementBar: announcementBarInput.optional(),
 });
 export type StoreSettings = z.infer<typeof settingsInput>;
 
@@ -139,12 +237,12 @@ export const promoSection = z.object({
   text: text(600).default(""),
   ctaLabel: optionalText(40),
   ctaHref: z.preprocess((v) => (v === "" ? undefined : v), z.string().regex(/^\/[a-zA-Z0-9\-/?=&#]*$/, "Must be a site path starting with /").max(200).optional()),
-  imageKey: mediaKey.optional(),
+  imageKey: imageMediaKey.optional(),
   visible: z.boolean().default(true),
   order: z.coerce.number().int().min(0).max(999).default(0),
 });
 export const homepageInput = z.object({
-  hero: z.object({ eyebrow: text(80), heading: text(120).min(1), subheading: text(400), ctaLabel: text(40), ctaHref: z.string().regex(/^\/[a-zA-Z0-9\-/?=&#]*$/).max(200), imageKey: mediaKey.optional() }),
+  hero: z.union([heroInput, legacyHeroInput]),
   featuredProductIds: z.array(z.string().regex(/^prd_[a-z0-9]+$/)).max(24).default([]),
   collectionOrder: z.array(slug).max(30).default([]),
   promoSections: z.array(promoSection).max(12).default([]),
@@ -157,7 +255,7 @@ export const reviewInput = z.object({
   location: optionalText(80),
   text: text(2000).min(5),
   rating: z.coerce.number().int().min(1).max(5),
-  imageKey: mediaKey.optional(),
+  imageKey: imageMediaKey.optional(),
   /** Set only by the server, and only when orderId refers to an existing order. */
   orderId: optionalText(60),
   approved: z.boolean().default(false),

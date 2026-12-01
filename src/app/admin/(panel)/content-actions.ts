@@ -2,20 +2,80 @@
 
 import { randomBytes } from "node:crypto";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { ActionState } from "@/components/admin/forms";
-import { couponInput, fieldErrors, homepageInput, reviewInput, settingsInput, type Coupon, type Review } from "@/lib/admin/schemas";
+import {
+  couponInput,
+  fieldErrors,
+  homepageInput,
+  reviewInput,
+  settingsInput,
+  type Coupon,
+  type Review,
+} from "@/lib/admin/schemas";
 import { readPayload } from "@/lib/server/admin-data";
-import { requireAdmin } from "@/lib/server/auth";
+import { getAdminSession, requireAdmin } from "@/lib/server/auth";
+import { saveAnnouncementBarWithDeps, saveHeroWithDeps } from "@/lib/server/cms-service";
 import { actionError } from "@/lib/server/load";
-import { getOrder, listProducts, listCategories } from "@/lib/server/repo/catalog";
+import { getOrder, listCategories, listProducts } from "@/lib/server/repo/catalog";
 import { readDoc, writeDoc } from "@/lib/server/repo/documents";
+import { verifyMediaObject } from "@/lib/server/repo/media";
+import { DEFAULT_HOMEPAGE_CONFIG } from "@/lib/storefront/cms";
 
 type DocPayload = { etag: string | null; data: unknown };
 const invalid: ActionState = { ok: false, message: "Invalid form submission." };
 const now = () => new Date().toISOString();
+
+// ---------------------------------------------------------------- announcement bar
+export async function saveAnnouncementBar(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/announcement");
+  const payload = readPayload<DocPayload>(formData);
+  const outcome = await saveAnnouncementBarWithDeps(
+    payload,
+    {
+      requireSession: getAdminSession,
+      readSettings: () => readDoc("settings"),
+      writeSettings: (data, etag) => writeDoc("settings", data, etag),
+      invalidate: () => {
+        updateTag("announcement-bar");
+        updateTag("settings");
+        revalidatePath("/", "layout");
+        revalidatePath("/admin/announcement");
+        revalidatePath("/admin/settings");
+      },
+    },
+    actionError,
+  );
+  if (!outcome.saved) return outcome.state;
+  redirect("/admin/announcement?saved=Announcement%20Bar");
+}
+
+// ---------------------------------------------------------------- hero section
+export async function saveHero(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/hero");
+  const payload = readPayload<DocPayload>(formData);
+  const outcome = await saveHeroWithDeps(
+    payload,
+    {
+      requireSession: getAdminSession,
+      readHomepage: () => readDoc("homepage"),
+      writeHomepage: (data, etag) => writeDoc("homepage", data, etag),
+      verifyMedia: verifyMediaObject,
+      invalidate: () => {
+        updateTag("hero");
+        updateTag("homepage");
+        revalidatePath("/");
+        revalidatePath("/admin/hero");
+        revalidatePath("/admin/homepage");
+      },
+    },
+    actionError,
+  );
+  if (!outcome.saved) return outcome.state;
+  redirect("/admin/hero?saved=Hero%20Section");
+}
 
 // ---------------------------------------------------------------- settings
 export async function saveSettings(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -25,10 +85,24 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   const parsed = settingsInput.safeParse(payload.data);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), message: "Please fix the highlighted fields." };
   try {
-    await writeDoc("settings", parsed.data, payload.etag);
+    const current = await readDoc("settings");
+    if (current.etag !== payload.etag) {
+      return { ok: false, message: "These settings were changed by someone else. Reload and try again." };
+    }
+    const merged = {
+      ...parsed.data,
+      announcementBar: current.data?.announcementBar ?? parsed.data.announcementBar,
+      announcement: current.data?.announcementBar
+        ? current.data.announcementBar.items.map((i) => i.label).slice(0, 8)
+        : parsed.data.announcement,
+    };
+    await writeDoc("settings", merged, current.etag);
   } catch (e) {
     return actionError(e);
   }
+  updateTag("settings");
+  updateTag("announcement-bar");
+  revalidatePath("/", "layout");
   revalidatePath("/admin/settings");
   redirect("/admin/settings?saved=Store%20settings");
 }
@@ -41,17 +115,30 @@ export async function saveHomepage(_prev: ActionState, formData: FormData): Prom
   const parsed = homepageInput.safeParse(payload.data);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), message: "Please fix the highlighted fields." };
   try {
-    const [products, categories] = await Promise.all([listProducts(), listCategories()]);
+    const [products, categories, current] = await Promise.all([listProducts(), listCategories(), readDoc("homepage")]);
+    if (current.etag !== payload.etag) {
+      return { ok: false, message: "Homepage settings were changed by someone else. Reload and try again." };
+    }
     const productIds = new Set(products.map((p) => p.productId));
     const categoryIds = new Set(categories.map((c) => c.categoryId));
-    if (parsed.data.featuredProductIds.some((id) => !productIds.has(id))) return { ok: false, message: "A featured product no longer exists. Reload and try again." };
-    if (parsed.data.collectionOrder.some((id) => !categoryIds.has(id))) return { ok: false, message: "A category in the collection order no longer exists. Reload and try again." };
+    if (parsed.data.featuredProductIds.some((id) => !productIds.has(id))) {
+      return { ok: false, message: "A featured product no longer exists. Reload and try again." };
+    }
+    if (parsed.data.collectionOrder.some((id) => !categoryIds.has(id))) {
+      return { ok: false, message: "A category in the collection order no longer exists. Reload and try again." };
+    }
     const ids = parsed.data.promoSections.map((s) => s.id);
     if (new Set(ids).size !== ids.length) return { ok: false, message: "Promotional section IDs must be unique." };
-    await writeDoc("homepage", parsed.data, payload.etag);
+    const next = {
+      ...parsed.data,
+      hero: current.data?.hero ?? DEFAULT_HOMEPAGE_CONFIG.hero,
+    };
+    await writeDoc("homepage", next, current.etag);
   } catch (e) {
     return actionError(e);
   }
+  updateTag("homepage");
+  revalidatePath("/");
   revalidatePath("/admin/homepage");
   redirect("/admin/homepage?saved=Homepage");
 }
@@ -68,7 +155,9 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
     // Verified purchase is derived server-side: only true when linked to a real order.
     let verifiedPurchase = false;
     if (parsed.data.orderId) {
-      if (!(await getOrder(parsed.data.orderId))) return { ok: false, errors: { orderId: "No order with this ID exists." }, message: "Please fix the highlighted fields." };
+      if (!(await getOrder(parsed.data.orderId))) {
+        return { ok: false, errors: { orderId: "No order with this ID exists." }, message: "Please fix the highlighted fields." };
+      }
       verifiedPurchase = true;
     }
     const { data: reviews, etag } = await readDoc("reviews");
@@ -109,7 +198,9 @@ export async function saveCoupon(_prev: ActionState, formData: FormData): Promis
     const { data: coupons, etag } = await readDoc("coupons");
     if (etag !== payload.etag) return { ok: false, message: "Coupons were changed by someone else. Reload and try again." };
     const original = payload.originalCode ? coupons.find((c) => c.code === payload.originalCode) : undefined;
-    if (coupons.some((c) => c.code === parsed.data.code && c.code !== payload.originalCode)) return { ok: false, errors: { code: "This code already exists." }, message: "Please fix the highlighted fields." };
+    if (coupons.some((c) => c.code === parsed.data.code && c.code !== payload.originalCode)) {
+      return { ok: false, errors: { code: "This code already exists." }, message: "Please fix the highlighted fields." };
+    }
     const coupon: Coupon = { ...parsed.data, usedCount: original?.usedCount ?? 0, createdAt: original?.createdAt ?? now(), updatedAt: now() };
     const next = original ? coupons.map((c) => (c.code === payload.originalCode ? coupon : c)) : [...coupons, coupon];
     await writeDoc("coupons", next, etag);

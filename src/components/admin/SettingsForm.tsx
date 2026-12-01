@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Megaphone, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 
 import type { StoreSettings } from "@/lib/admin/schemas";
@@ -132,8 +133,18 @@ export function SettingsForm({ action, initial, etag }: { action: (p: ActionStat
       </Card>
 
       <Card>
-        <h2 className="mb-4 font-display text-[1.3rem] font-bold text-burgundy">Storefront content</h2>
-        <ListEditor label="Announcement bar messages" values={s.announcement} onChange={(v) => set("announcement", v)} max={6} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Announcement Bar</h2>
+            <p className="font-sans text-xs text-umber">
+              Messages, icons, colors, ticker speed, and live preview are managed in the Announcement Bar section.
+            </p>
+          </div>
+          <Link href="/admin/announcement" className={secondaryButton}>
+            <Megaphone aria-hidden="true" className="size-4" />
+            Manage Announcement Bar
+          </Link>
+        </div>
       </Card>
 
       <SubmitButton pending={pending}>Save settings</SubmitButton>

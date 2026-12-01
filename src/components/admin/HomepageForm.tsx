@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, PanelTop, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 
-import type { HomepageConfig } from "@/lib/admin/schemas";
+import type { HeroConfig, HomepageConfig } from "@/lib/admin/schemas";
+import { resolveHeroConfig } from "@/lib/storefront/cms";
 
 import { FormMessage, initialActionState, inputClass, labelClass, SubmitButton, Toggle, type ActionState } from "./forms";
 import { ImagePicker, type LibraryImage } from "./ImagePicker";
-import { Card, secondaryButton } from "./ui";
+import { Badge, Card, secondaryButton } from "./ui";
 
 type Option = { id: string; name: string };
 type Promo = HomepageConfig["promoSections"][number];
@@ -38,7 +40,7 @@ export function HomepageForm({
   previews: Record<string, string>;
 }) {
   const [state, formAction, pending] = useActionState(action, initialActionState);
-  const [hero, setHero] = useState(initial.hero);
+  const heroSummary: HeroConfig = resolveHeroConfig(initial.hero);
   const [featured, setFeatured] = useState<string[]>(initial.featuredProductIds);
   const [order, setOrder] = useState<string[]>(() => {
     const known = initial.collectionOrder.filter((id) => categories.some((c) => c.id === id));
@@ -55,35 +57,32 @@ export function HomepageForm({
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData();
-        fd.set("payload", JSON.stringify({ etag, data: { hero, featuredProductIds: featured, collectionOrder: order, promoSections: promos.map((p, i) => ({ ...p, order: i })) } }));
+        fd.set("payload", JSON.stringify({ etag, data: { hero: initial.hero, featuredProductIds: featured, collectionOrder: order, promoSections: promos.map((p, i) => ({ ...p, order: i })) } }));
         startTransition(() => formAction(fd));
       }}
       className="max-w-5xl space-y-5"
     >
       <FormMessage state={state} />
       <Card>
-        <h2 className="mb-4 font-display text-[1.3rem] font-bold text-burgundy">Hero banner</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(
-            [
-              ["eyebrow", "Eyebrow"],
-              ["heading", "Heading *"],
-              ["ctaLabel", "Button label"],
-              ["ctaHref", "Button link (site path)"],
-            ] as const
-          ).map(([k, l]) => (
-            <div key={k}>
-              <label htmlFor={`hero-${k}`} className={labelClass}>{l}</label>
-              <input id={`hero-${k}`} value={hero[k]} onChange={(e) => setHero((h) => ({ ...h, [k]: e.target.value }))} className={inputClass} />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Hero Section</h2>
+              <Badge tone={heroSummary.enabled ? "good" : "neutral"}>
+                {heroSummary.enabled ? "Enabled" : "Disabled"}
+              </Badge>
             </div>
-          ))}
-          <div className="sm:col-span-2">
-            <label htmlFor="hero-sub" className={labelClass}>Subheading</label>
-            <textarea id="hero-sub" rows={2} value={hero.subheading} onChange={(e) => setHero((h) => ({ ...h, subheading: e.target.value }))} className={`${inputClass} h-auto py-2`} />
+            <p className="font-sans text-sm text-ink">
+              {heroSummary.headingLine1} {heroSummary.headingLine2}
+            </p>
+            <p className="font-sans text-xs text-umber">
+              Copy, CTAs, desktop/mobile images &amp; videos, and framing are managed in the dedicated Hero Section editor.
+            </p>
           </div>
-          <div className="sm:col-span-2">
-            <ImagePicker label="Hero image" folder="homepage" value={hero.imageKey ? [hero.imageKey] : []} onChange={(k) => setHero((h) => ({ ...h, imageKey: k[0] }))} previews={previews} library={library} max={1} />
-          </div>
+          <Link href="/admin/hero" className={secondaryButton}>
+            <PanelTop aria-hidden="true" className="size-4" />
+            Manage Hero Section
+          </Link>
         </div>
       </Card>
 

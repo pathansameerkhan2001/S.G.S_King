@@ -27,6 +27,7 @@ export type AwsDataConfig = {
   bucket: string;
   tables: { products: string; categories: string; combos: string; orders: string };
   maxUploadBytes: number;
+  maxVideoUploadBytes: number;
 };
 
 const read = (name: string) => process.env[name]?.trim() || undefined;
@@ -78,6 +79,7 @@ export function getAwsDataConfig(): AwsDataConfig {
       orders: read("DDB_ORDERS_TABLE") ?? "SGSKingOrders",
     },
     maxUploadBytes: Math.min(Number(read("MEDIA_MAX_UPLOAD_MB") ?? 5), 10) * 1024 * 1024,
+    maxVideoUploadBytes: Math.min(Number(read("MEDIA_MAX_VIDEO_MB") ?? 25), 50) * 1024 * 1024,
   };
 }
 
