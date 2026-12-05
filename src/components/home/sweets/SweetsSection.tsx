@@ -1,9 +1,43 @@
 import { LeafSprig, Mandala } from "@/components/decor/Ornaments";
-import { sweetsAndChikkis, sweetsSection } from "@/content/sweets";
+import type { CategorySlug } from "@/content/categories";
+import { sweetsSection, type SweetBadge, type SweetCategory, type SweetProduct } from "@/content/sweets";
+import type { CatalogItem } from "@/lib/catalog";
+import { getStorefrontCatalogData } from "@/lib/server/storefront-catalog";
 
 import { SweetsBrowser } from "./SweetsBrowser";
 
-export function SweetsSection() {
+function toSweetProduct(item: CatalogItem): SweetProduct {
+  const categories: SweetCategory[] =
+    item.sweetCategories && item.sweetCategories.length > 0
+      ? item.sweetCategories
+      : item.categorySlug === "traditional-laddus"
+        ? ["laddus"]
+        : ["chikkis"];
+  return {
+    categorySlug: (item.categorySlug ?? "sweets-chikkis") as CategorySlug,
+    id: item.slug,
+    slug: item.slug,
+    name: item.name,
+    description: item.description ?? "",
+    categories,
+    image: item.images[0] ?? null,
+    variants: item.variants.map((v) => ({ id: v.id, label: v.label, price: v.price, mrp: v.mrp })),
+    badge: item.badge as SweetBadge | undefined,
+    ingredients: item.ingredients,
+    availability: item.availability,
+    displayOrder: item.displayOrder,
+  };
+}
+
+export async function SweetsSection() {
+  const { products } = await getStorefrontCatalogData();
+  const sweetCatalogItems = products.filter(
+    (p) =>
+      p.categorySlug === "sweets-chikkis" ||
+      (p.sweetCategories && p.sweetCategories.length > 0),
+  );
+  const sweets = sweetCatalogItems.map(toSweetProduct);
+
   return (
     <section
       aria-labelledby="sweets-heading"
@@ -39,7 +73,7 @@ export function SweetsSection() {
         </header>
 
         <div className="mx-auto mt-6 max-w-[1280px] sm:mt-7">
-          <SweetsBrowser products={sweetsAndChikkis} />
+          <SweetsBrowser products={sweets} catalogItems={sweetCatalogItems} />
         </div>
       </div>
     </section>

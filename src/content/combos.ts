@@ -44,7 +44,7 @@ export type ComboProduct = {
   price: number;
   /** Original price in whole rupees. */
   mrp?: number;
-  badge?: ComboBadge;
+  badge?: ComboBadge | (string & {});
   includedItems: ComboItem[];
   /** Total weight or pack size, e.g. "1 kg" or "4 items". */
   packSize?: string;

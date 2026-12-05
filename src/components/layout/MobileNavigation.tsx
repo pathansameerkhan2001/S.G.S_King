@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { GoldFlourish } from "@/components/decor/Ornaments";
-import { categories, categoriesBasePath, categoryHref } from "@/content/categories";
+import { categories as staticCategories, categoriesBasePath, categoryHref, type Category } from "@/content/categories";
 import { brand, navigation, routes } from "@/content/site";
 import { isActivePath } from "@/lib/nav";
 
@@ -17,6 +17,7 @@ type MobileNavigationProps = {
   open: boolean;
   id: string;
   onClose: () => void;
+  categories?: readonly Category[];
 };
 
 const FOCUSABLE =
@@ -27,7 +28,7 @@ const FOCUSABLE =
  * Accessible modal: focus moves in on open, Tab is trapped inside,
  * Escape closes, and page scrolling is locked while open.
  */
-export function MobileNavigation({ open, id, onClose }: MobileNavigationProps) {
+export function MobileNavigation({ open, id, onClose, categories = staticCategories }: MobileNavigationProps) {
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);

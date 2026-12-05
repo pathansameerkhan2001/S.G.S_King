@@ -17,4 +17,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   codEnabled: false,
   announcement: DEFAULT_ANNOUNCEMENT_BAR_CONFIG.items.map((i) => i.label),
   announcementBar: DEFAULT_ANNOUNCEMENT_BAR_CONFIG,
+  suppressedStaticSlugs: [],
+  suppressedStaticCategorySlugs: [],
+  suppressedStaticComboSlugs: [],
 };

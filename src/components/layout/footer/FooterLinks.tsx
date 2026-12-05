@@ -12,7 +12,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 
-import { categories } from "@/content/categories";
+import { categories as staticCategories, type Category } from "@/content/categories";
 import { exploreLinks, footerCategoryHref, type FooterLinkIcon } from "@/content/footer";
 
 import { FooterHeading } from "./FooterHeading";
@@ -61,7 +61,7 @@ export function FooterExplore() {
   );
 }
 
-export function FooterCategories() {
+export function FooterCategories({ categories = staticCategories }: { categories?: readonly Category[] }) {
   return (
     <nav aria-labelledby="footer-categories">
       <FooterHeading id="footer-categories">Shop by Category</FooterHeading>
@@ -74,7 +74,7 @@ export function FooterCategories() {
                   src={category.image.src}
                   alt=""
                   fill
-                  unoptimized={category.image.src.endsWith(".svg")}
+                  unoptimized={category.image.src.endsWith(".svg") || category.image.src.startsWith("/api/media/")}
                   sizes="32px"
                   className="scale-[1.6] object-cover object-[50%_62%]"
                 />

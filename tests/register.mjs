@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,6 +12,14 @@ const serverOnlyUrl = pathToFileURL(path.join(import.meta.dirname, "stubs", "ser
 
 const NEXT_SUBPATHS = new Set(["next/server", "next/headers", "next/navigation", "next/cache"]);
 
+function isFile(filePath) {
+  try {
+    return existsSync(filePath) && statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function resolveCandidate(basePath) {
   const candidates = [
     basePath,
@@ -24,7 +32,7 @@ function resolveCandidate(basePath) {
     path.join(basePath, "index.tsx"),
     path.join(basePath, "index.js"),
   ];
-  return candidates.find((candidate) => existsSync(candidate));
+  return candidates.find(isFile);
 }
 
 registerHooks({
@@ -52,7 +60,11 @@ registerHooks({
       }
     }
 
-    if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL?.startsWith("file:")) {
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      context.parentURL?.startsWith("file:") &&
+      !context.parentURL.includes("node_modules")
+    ) {
       const parentDir = path.dirname(fileURLToPath(context.parentURL));
       const target = resolveCandidate(path.resolve(parentDir, specifier));
       if (target) {

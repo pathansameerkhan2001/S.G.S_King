@@ -1,9 +1,11 @@
 import { GoldFlourish, LeafSprig, Mandala } from "@/components/decor/Ornaments";
 import { collectionsSection } from "@/content/site";
+import { getStorefrontCatalogData } from "@/lib/server/storefront-catalog";
 
 import { CollectionsCarousel } from "./CollectionsCarousel";
 
-export function CollectionsSection() {
+export async function CollectionsSection() {
+  const { categories } = await getStorefrontCatalogData();
   return (
     <section
       aria-labelledby="collections-heading"
@@ -38,7 +40,7 @@ export function CollectionsSection() {
 
       {/* Full-bleed within the section; edges fade out softly */}
       <div className="mx-auto w-full max-w-[1600px]">
-        <CollectionsCarousel />
+        <CollectionsCarousel categories={categories} />
       </div>
     </section>
   );

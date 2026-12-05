@@ -5,13 +5,25 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { categories, categoryHref } from "@/content/categories";
-import { catalog, matchesQuery, searchCategories } from "@/lib/catalog";
+import { categories as staticCategories, categoryHref } from "@/content/categories";
+import { catalog as staticCatalog, matchesQuery, type CatalogItem } from "@/lib/catalog";
+import { registerCatalogCategories, registerCatalogItems } from "@/lib/catalog-runtime";
 import { clearRecentSearches, recordSearch, useRecentSearches } from "@/lib/history";
 
 import { CatalogBrowser } from "./CatalogBrowser";
 
+type CategoryOption = { slug: string; name: string };
 const SUGGESTIONS = ["Laddu", "Chikki", "Honey", "Masala", "Millet", "Combo"];
+
+function matchCategories(categories: CategoryOption[], query: string) {
+  const q = query.toLowerCase().trim();
+  if (!q) return [];
+  const words = q.split(/\s+/).filter(Boolean);
+  return categories.filter((c) => {
+    const name = c.name.toLowerCase();
+    return name.includes(q) || words.every((w) => name.includes(w));
+  });
+}
 
 /** Search box; remounted (via key) whenever the URL query changes. */
 function SearchForm({ initialQuery, onSearch }: { initialQuery: string; onSearch: (q: string) => void }) {
@@ -61,17 +73,29 @@ function SearchForm({ initialQuery, onSearch }: { initialQuery: string; onSearch
 }
 
 /** Search page body. The query lives in ?q= so results can be shared and refreshed. */
-export function SearchResults() {
+export function SearchResults({
+  items = staticCatalog,
+  categories = staticCategories as unknown as CategoryOption[],
+}: {
+  items?: CatalogItem[];
+  categories?: CategoryOption[];
+}) {
   const params = useSearchParams();
   const router = useRouter();
   const query = params.get("q")?.trim() ?? "";
   const recent = useRecentSearches();
+
+  useEffect(() => {
+    registerCatalogItems(items);
+    registerCatalogCategories(categories);
+  }, [items, categories]);
+
   useEffect(() => {
     if (query) recordSearch(query);
   }, [query]);
 
-  const matches = useMemo(() => (query ? catalog.filter((i) => matchesQuery(i, query)) : []), [query]);
-  const categoryMatches = useMemo(() => searchCategories(query), [query]);
+  const matches = useMemo(() => (query ? items.filter((i) => matchesQuery(i, query)) : []), [items, query]);
+  const categoryMatches = useMemo(() => matchCategories(categories, query), [categories, query]);
   const productCount = matches.filter((m) => m.kind === "product").length;
   const comboCount = matches.length - productCount;
 
@@ -90,7 +114,11 @@ export function SearchResults() {
               Recent:
             </span>
             {recent.map((r) => (
-              <Link key={r} href={`/search?q=${encodeURIComponent(r)}`} className="inline-flex min-h-8 items-center rounded-full border border-gold/40 px-3 text-ink hover:border-burgundy hover:text-burgundy">
+              <Link
+                key={r}
+                href={`/search?q=${encodeURIComponent(r)}`}
+                className="inline-flex min-h-8 items-center rounded-full border border-gold/40 px-3 text-ink hover:border-burgundy hover:text-burgundy"
+              >
                 {r}
               </Link>
             ))}
@@ -102,7 +130,11 @@ export function SearchResults() {
           <>
             <span className="font-semibold uppercase tracking-[0.14em]">Try:</span>
             {SUGGESTIONS.map((s) => (
-              <Link key={s} href={`/search?q=${encodeURIComponent(s)}`} className="inline-flex min-h-8 items-center rounded-full border border-gold/40 px-3 text-ink hover:border-burgundy hover:text-burgundy">
+              <Link
+                key={s}
+                href={`/search?q=${encodeURIComponent(s)}`}
+                className="inline-flex min-h-8 items-center rounded-full border border-gold/40 px-3 text-ink hover:border-burgundy hover:text-burgundy"
+              >
                 {s}
               </Link>
             ))}
@@ -113,13 +145,7 @@ export function SearchResults() {
       {query ? (
         <div className="mt-8">
           <h2 className="font-display text-[1.6rem] font-bold text-burgundy sm:text-[1.9rem]">
-            {matches.length + categoryMatches.length > 0 ? (
-              <>
-                Results for &ldquo;{query}&rdquo;
-              </>
-            ) : (
-              <>No results for &ldquo;{query}&rdquo;</>
-            )}
+            {matches.length + categoryMatches.length > 0 ? <>Results for &ldquo;{query}&rdquo;</> : <>No results for &ldquo;{query}&rdquo;</>}
           </h2>
           <p className="mt-1 font-sans text-sm text-umber">
             {productCount} {productCount === 1 ? "product" : "products"} · {comboCount} {comboCount === 1 ? "combo" : "combos"} ·{" "}
@@ -143,7 +169,13 @@ export function SearchResults() {
 
           {matches.length > 0 ? (
             <div className="mt-6">
-              <CatalogBrowser key={query} items={matches} showSearch={false} emptyMessage="No results match these filters." />
+              <CatalogBrowser
+                key={query}
+                items={matches}
+                categories={categories}
+                showSearch={false}
+                emptyMessage="No results match these filters."
+              />
             </div>
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed border-gold/50 bg-ivory/70 px-6 py-10 text-center">
@@ -152,7 +184,10 @@ export function SearchResults() {
               <ul className="mt-4 flex flex-wrap justify-center gap-2">
                 {categories.map((c) => (
                   <li key={c.slug}>
-                    <Link href={categoryHref(c.slug)} className="inline-flex min-h-10 items-center rounded-full border border-gold/50 bg-ivory px-4 font-sans text-sm font-semibold text-ink hover:border-burgundy hover:text-burgundy">
+                    <Link
+                      href={categoryHref(c.slug)}
+                      className="inline-flex min-h-10 items-center rounded-full border border-gold/50 bg-ivory px-4 font-sans text-sm font-semibold text-ink hover:border-burgundy hover:text-burgundy"
+                    >
                       {c.name}
                     </Link>
                   </li>
@@ -167,7 +202,10 @@ export function SearchResults() {
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {categories.map((c) => (
               <li key={c.slug}>
-                <Link href={categoryHref(c.slug)} className="inline-flex min-h-11 items-center rounded-full border border-gold/50 bg-ivory px-5 font-display text-[1.05rem] font-semibold text-ink hover:border-burgundy hover:text-burgundy">
+                <Link
+                  href={categoryHref(c.slug)}
+                  className="inline-flex min-h-11 items-center rounded-full border border-gold/50 bg-ivory px-5 font-display text-[1.05rem] font-semibold text-ink hover:border-burgundy hover:text-burgundy"
+                >
                   {c.name}
                 </Link>
               </li>

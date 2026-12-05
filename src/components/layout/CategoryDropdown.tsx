@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { LeafSprig } from "@/components/decor/Ornaments";
-import { categories, categoryHref } from "@/content/categories";
+import { categories as staticCategories, categoryHref, type Category } from "@/content/categories";
 import { routes } from "@/content/site";
 import { useDismiss } from "@/hooks/useDismiss";
 
@@ -14,11 +14,12 @@ type CategoryDropdownProps = {
   label: string;
   active: boolean;
   linkClassName: string;
+  categories?: readonly Category[];
 };
 
 const HOVER_CLOSE_DELAY = 160;
 
-export function CategoryDropdown({ label, active, linkClassName }: CategoryDropdownProps) {
+export function CategoryDropdown({ label, active, linkClassName, categories = staticCategories }: CategoryDropdownProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);

@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ComboForm } from "@/components/admin/ComboForm";
+import { ConfirmSubmit } from "@/components/admin/forms";
 import { AdminLoading, AdminPageHeader, ErrorState } from "@/components/admin/ui";
 import { mediaLibrary, previewsFor } from "@/lib/server/admin-data";
 import { requireAdmin } from "@/lib/server/auth";
 import { load } from "@/lib/server/load";
 import { getCombo, listProducts } from "@/lib/server/repo/catalog";
 
-import { saveCombo } from "../actions";
+import { removeCombo, saveCombo } from "../actions";
 
 export const metadata: Metadata = { title: "Edit Combo" };
 
@@ -26,7 +27,19 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!combo) notFound();
   return (
     <>
-      <AdminPageHeader title={combo.name} crumbs={[{ label: "Combos", href: "/admin/combos" }, { label: combo.name }]} />
+      <AdminPageHeader
+        title={combo.name}
+        crumbs={[{ label: "Combos", href: "/admin/combos" }, { label: combo.name }]}
+        actions={
+          <ConfirmSubmit
+            action={removeCombo}
+            label="Delete combo"
+            title={`Delete “${combo.name}”?`}
+            description="This permanently removes the combo. The products inside it are not affected."
+            hidden={{ id: combo.comboId, version: combo.version }}
+          />
+        }
+      />
       <ComboForm
         action={saveCombo}
         combo={combo}

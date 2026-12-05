@@ -11,6 +11,7 @@ import { ShareProductButton } from "@/components/product/ShareProductButton";
 import { WishlistButton } from "@/components/product/WishlistButton";
 import { discountPercent } from "@/content/products";
 import { categoryName, getVariant, type CatalogItem } from "@/lib/catalog";
+import { resolveRuntimeCategoryName } from "@/lib/catalog-runtime";
 
 /**
  * Card for any catalogue item (product or combo), used by the shop,
@@ -34,7 +35,7 @@ export function CatalogProductCard({ item, headingLevel = "h3" }: { item: Catalo
               src={image.src}
               alt=""
               fill
-              unoptimized={image.src.endsWith(".svg")}
+              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
               sizes="(min-width: 1280px) 280px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 48vw"
               className={`transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05] ${
                 image.fit === "contain" ? "object-contain p-4" : "object-cover"
@@ -89,7 +90,9 @@ export function CatalogProductCard({ item, headingLevel = "h3" }: { item: Catalo
 
       <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
         <p className="font-sans text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-gold-deep sm:text-[0.66rem]">
-          {item.kind === "combo" ? "Combo Pack" : categoryName(item.categorySlug)}
+          {item.kind === "combo"
+            ? "Combo Pack"
+            : resolveRuntimeCategoryName(item.categorySlug) ?? categoryName(item.categorySlug)}
         </p>
         <Heading className="-mt-1 font-display text-[1.05rem] font-semibold leading-tight text-ink sm:text-[1.2rem]">
           <Link href={item.href} className="inline-block py-1 transition-colors hover:text-burgundy">

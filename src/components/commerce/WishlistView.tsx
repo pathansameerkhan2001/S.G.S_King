@@ -6,13 +6,15 @@ import { useMemo, useState } from "react";
 
 import { CatalogProductCard } from "@/components/catalog/CatalogProductCard";
 import { addToCart } from "@/lib/cart/store";
-import { getItemByKey, type CatalogItem } from "@/lib/catalog";
+import { type CatalogItem } from "@/lib/catalog";
+import { resolveRuntimeItemByKey, useSyncRuntimeCatalog } from "@/lib/catalog-runtime";
 import { removeFromWishlist, useWishlistKeys } from "@/lib/wishlist";
 
 /** Wishlist page body: same cards (and shared wishlist state) as the shop, plus "Move to cart". */
 export function WishlistView() {
+  useSyncRuntimeCatalog();
   const keys = useWishlistKeys();
-  const items = useMemo(() => keys.map(getItemByKey).filter((x): x is CatalogItem => !!x), [keys]);
+  const items = useMemo(() => keys.map(resolveRuntimeItemByKey).filter((x): x is CatalogItem => !!x), [keys]);
   const [message, setMessage] = useState("");
 
   const moveToCart = (item: CatalogItem) => {

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { ActionState } from "@/components/admin/forms";
@@ -8,11 +8,28 @@ import { categoryInput, fieldErrors } from "@/lib/admin/schemas";
 import { readPayload } from "@/lib/server/admin-data";
 import { requireAdmin } from "@/lib/server/auth";
 import { actionError } from "@/lib/server/load";
-import { categories as storefrontCategories } from "@/content/categories";
-import { categoryDetails } from "@/content/categoryDetails";
-import { createCategory, deleteCategory, listCategories, updateCategory } from "@/lib/server/repo/catalog";
+import {
+  createCategory,
+  deleteCategory,
+  ensureStorefrontCategories,
+  getCategory,
+  updateCategory,
+} from "@/lib/server/repo/catalog";
+import { verifyMediaObject } from "@/lib/server/repo/media";
 
 type Payload = { isNew: boolean; version?: number; data: unknown };
+
+function revalidateCategoryPaths(slug?: string) {
+  updateTag("catalog");
+  updateTag("categories");
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
+  revalidatePath("/shop");
+  revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
+  if (slug) revalidatePath(`/categories/${slug}`);
+}
 
 export async function saveCategory(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -20,14 +37,65 @@ export async function saveCategory(_prev: ActionState, formData: FormData): Prom
   if (!payload) return { ok: false, message: "Invalid form submission." };
   const parsed = categoryInput.safeParse(payload.data);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), message: "Please fix the highlighted fields." };
+
   try {
+    if (parsed.data.imageKey) {
+      const ok = await verifyMediaObject(parsed.data.imageKey, "image");
+      if (!ok) {
+        return {
+          ok: false,
+          errors: { imageKey: "Selected category image could not be verified in S3." },
+          message: "Please fix the highlighted fields.",
+        };
+      }
+    }
+
     if (payload.isNew) await createCategory(parsed.data);
     else await updateCategory(parsed.data, Number(payload.version));
+
+    const persisted = await getCategory(parsed.data.categoryId);
+    if (!persisted) {
+      return { ok: false, message: "Category write could not be confirmed in DynamoDB." };
+    }
   } catch (e) {
     return actionError(e);
   }
-  revalidatePath("/admin/categories");
+  revalidateCategoryPaths(parsed.data.categoryId);
   redirect(`/admin/categories?saved=${encodeURIComponent(parsed.data.name)}`);
+}
+
+export async function toggleCategoryVisibility(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  let error: string | undefined;
+  let savedName: string | undefined;
+  try {
+    if (!/^[a-z0-9-]{2,80}$/.test(id)) throw new Error("Invalid category");
+    const existing = await getCategory(id);
+    if (!existing) throw new Error("Category not found.");
+    const nextVisible = !existing.visible;
+    await updateCategory(
+      {
+        categoryId: existing.categoryId,
+        name: existing.name,
+        description: existing.description,
+        imageKey: existing.imageKey,
+        fallbackImageUrl: existing.fallbackImageUrl,
+        displayOrder: existing.displayOrder,
+        visible: nextVisible,
+      },
+      existing.version,
+    );
+    savedName = `${existing.name} (${nextVisible ? "Visible" : "Hidden"})`;
+    revalidateCategoryPaths(existing.categoryId);
+  } catch (e) {
+    error = actionError(e).message;
+  }
+  redirect(
+    error
+      ? `/admin/categories?error=${encodeURIComponent(error)}`
+      : `/admin/categories?saved=${encodeURIComponent(savedName ?? "Category")}`,
+  );
 }
 
 export async function removeCategory(formData: FormData) {
@@ -40,29 +108,24 @@ export async function removeCategory(formData: FormData) {
   } catch (e) {
     error = actionError(e).message;
   }
-  revalidatePath("/admin/categories");
+  revalidateCategoryPaths(id);
   redirect(error ? `/admin/categories?error=${encodeURIComponent(error)}` : "/admin/categories?deleted=1");
 }
 
-/**
- * One-click import of the 7 real storefront categories (names, slugs,
- * descriptions). Admin-initiated and idempotent: only missing ones are created.
- * Images are not copied (storefront illustrations are placeholders).
- */
 export async function importStorefrontCategories() {
   await requireAdmin();
   let created = 0;
   let error: string | undefined;
   try {
-    const existing = new Set((await listCategories()).map((c) => c.categoryId));
-    for (const [i, c] of storefrontCategories.entries()) {
-      if (existing.has(c.slug)) continue;
-      await createCategory(categoryInput.parse({ categoryId: c.slug, name: c.name, description: categoryDetails[c.slug].description, displayOrder: (i + 1) * 10, visible: true }));
-      created++;
-    }
+    const res = await ensureStorefrontCategories();
+    created = res.created;
   } catch (e) {
     error = actionError(e).message;
   }
-  revalidatePath("/admin/categories");
-  redirect(error ? `/admin/categories?error=${encodeURIComponent(error)}` : `/admin/categories?saved=${encodeURIComponent(`${created} storefront categor${created === 1 ? "y" : "ies"}`)}`);
+  revalidateCategoryPaths();
+  redirect(
+    error
+      ? `/admin/categories?error=${encodeURIComponent(error)}`
+      : `/admin/categories?saved=${encodeURIComponent(`${created} storefront categor${created === 1 ? "y" : "ies"}`)}`,
+  );
 }

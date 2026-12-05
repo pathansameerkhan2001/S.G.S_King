@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { categoriesBasePath } from "@/content/categories";
+import { categories as staticCategories, categoriesBasePath, type Category } from "@/content/categories";
 import { navigation } from "@/content/site";
 import { isActivePath as isActive } from "@/lib/nav";
 
@@ -19,7 +19,7 @@ const linkClassName =
   "hover:after:scale-x-100 focus-visible:after:scale-x-100 " +
   "data-[active]:font-semibold data-[active]:text-burgundy data-[active]:after:scale-x-100 data-[active]:after:bg-burgundy";
 
-export function DesktopNavigation() {
+export function DesktopNavigation({ categories = staticCategories }: { categories?: readonly Category[] }) {
   const pathname = usePathname();
 
   return (
@@ -32,6 +32,7 @@ export function DesktopNavigation() {
                 label={item.label}
                 active={pathname.startsWith(categoriesBasePath)}
                 linkClassName={linkClassName}
+                categories={categories}
               />
             ) : (
               <Link

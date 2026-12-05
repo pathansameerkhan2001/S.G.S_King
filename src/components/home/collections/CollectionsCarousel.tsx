@@ -3,7 +3,7 @@
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
-import { categories } from "@/content/categories";
+import { categories as staticCategories, type Category } from "@/content/categories";
 
 import { CollectionCard } from "./CollectionCard";
 
@@ -31,7 +31,7 @@ const gap = "gap-3 sm:gap-5 xl:gap-7";
  * Pauses on hover, touch, keyboard focus and when off-screen; supports native
  * swipe / trackpad scrolling; no auto-movement for reduced-motion users.
  */
-export function CollectionsCarousel() {
+export function CollectionsCarousel({ categories = staticCategories }: { categories?: readonly Category[] }) {
   const reduceMotion = useReducedMotion() ?? false;
 
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -84,7 +84,7 @@ export function CollectionsCarousel() {
     observer.observe(el);
     if (copyRefs.current[0]) observer.observe(copyRefs.current[0]);
     return () => observer.disconnect();
-  }, [wrap, writeScroll]);
+  }, [wrap, writeScroll, categories.length]);
 
   // Animation loop + interaction listeners.
   useEffect(() => {

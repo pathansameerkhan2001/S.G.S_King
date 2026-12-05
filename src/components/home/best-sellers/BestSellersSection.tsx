@@ -4,12 +4,39 @@ import Link from "next/link";
 import { Crown } from "@/components/decor/Crown";
 import { GoldFlourish } from "@/components/decor/Ornaments";
 import { bestSellersSection } from "@/content/bestSellers";
-import { bestSellers } from "@/content/products";
+import type { CategorySlug } from "@/content/categories";
+import type { Product } from "@/content/products";
+import type { CatalogItem } from "@/lib/catalog";
+import { getStorefrontBestSellers } from "@/lib/server/storefront-catalog";
 
 import { BestSellersGrid } from "./BestSellersGrid";
 import { TrustStrip } from "./TrustStrip";
 
-export function BestSellersSection() {
+function toBestSellerCardProduct(item: CatalogItem): Product {
+  const first = item.variants[0];
+  return {
+    id: item.slug,
+    slug: item.slug,
+    name: item.name,
+    categorySlug: (item.categorySlug ?? "traditional-laddus") as CategorySlug,
+    variant: first?.label ?? "Standard",
+    price: first?.price ?? 0,
+    mrp: first?.mrp,
+    image: item.images[0] ?? null,
+    rating: null,
+    isBestseller: item.isBestseller,
+    description: item.description,
+    variants: item.variants,
+    badge: item.badge,
+    availability: item.availability,
+    displayOrder: item.displayOrder,
+  };
+}
+
+export async function BestSellersSection() {
+  const catalogBestsellers = await getStorefrontBestSellers();
+  const products = catalogBestsellers.map(toBestSellerCardProduct);
+
   return (
     <section
       aria-labelledby="best-sellers-heading"
@@ -40,7 +67,7 @@ export function BestSellersSection() {
           <TrustStrip />
 
           <div className="mt-6 sm:mt-8 lg:mt-10">
-            <BestSellersGrid products={bestSellers} />
+            <BestSellersGrid products={products} catalogItems={catalogBestsellers} />
           </div>
 
           <div className="mt-9 text-center sm:mt-12">

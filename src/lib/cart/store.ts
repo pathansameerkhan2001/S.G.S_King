@@ -1,7 +1,8 @@
 "use client";
 
 import { commerce } from "@/content/commerce";
-import { getItemByKey, getVariant, type CatalogItem, type CatalogVariant } from "@/lib/catalog";
+import { getVariant, type CatalogItem, type CatalogVariant } from "@/lib/catalog";
+import { resolveRuntimeItemByKey, useSyncRuntimeCatalog } from "@/lib/catalog-runtime";
 import { createPersistentStore } from "@/lib/persistentStore";
 
 /**
@@ -31,7 +32,7 @@ export const lineId = (line: Pick<CartLine, "itemKey" | "variantId">) => `${line
 const clamp = (n: number) => Math.max(1, Math.min(commerce.maxQuantity, Math.round(n)));
 
 export function addToCart(itemKey: string, variantId: string | undefined, quantity = 1) {
-  const item = getItemByKey(itemKey);
+  const item = resolveRuntimeItemByKey(itemKey);
   if (!item || item.availability === "out_of_stock") return false;
   const variant = getVariant(item, variantId);
   store.set((lines) => {
@@ -71,7 +72,7 @@ export type ResolvedLine = {
 /** Joins cart lines with catalogue data; drops lines whose item no longer exists. */
 export function resolveLines(lines: CartLine[]): ResolvedLine[] {
   return lines.flatMap((line) => {
-    const item = getItemByKey(line.itemKey);
+    const item = resolveRuntimeItemByKey(line.itemKey);
     if (!item) return [];
     const variant = getVariant(item, line.variantId);
     return [
@@ -107,6 +108,7 @@ export function summarise(resolved: ResolvedLine[]): CartSummary {
 }
 
 export function useCart() {
+  useSyncRuntimeCatalog();
   const lines = useCartLines();
   const resolved = resolveLines(lines);
   return { lines, resolved, summary: summarise(resolved) };

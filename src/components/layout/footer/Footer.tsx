@@ -1,5 +1,6 @@
 import { GoldFlourish, HeritageLandscape, LeafSprig, Mandala } from "@/components/decor/Ornaments";
 import { DrawOnView } from "@/components/heritage/DrawOnView";
+import { categories as staticCategories, type Category } from "@/content/categories";
 import { footerCopy } from "@/content/footer";
 
 import { FooterBottomBar } from "./FooterBottomBar";
@@ -13,7 +14,7 @@ import { FooterCategories, FooterExplore } from "./FooterLinks";
  * Categories side by side, contact full width (2 inner columns).
  * <640px: stacked.
  */
-export function Footer() {
+export function Footer({ categories = staticCategories }: { categories?: readonly Category[] }) {
   return (
     <footer className="relative isolate overflow-hidden border-t border-gold/40 bg-gradient-to-b from-ivory to-cream">
       {/* Heritage decoration (decorative only, low opacity) */}
@@ -33,7 +34,7 @@ export function Footer() {
             <FooterExplore />
           </div>
           <div className="lg:border-l lg:border-gold/30 lg:px-8">
-            <FooterCategories />
+            <FooterCategories categories={categories} />
           </div>
           <div className="sm:col-span-2 lg:col-span-1 lg:border-l lg:border-gold/30 lg:pl-8">
             <FooterContact />

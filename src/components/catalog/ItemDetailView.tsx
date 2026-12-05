@@ -24,6 +24,11 @@ import {
   relatedItems,
   type CatalogItem,
 } from "@/lib/catalog";
+import {
+  registerCatalogItems,
+  resolveRuntimeCategoryName,
+  resolveRuntimeItemByKey,
+} from "@/lib/catalog-runtime";
 import { formatPrice } from "@/lib/format";
 import { recordView, useRecentlyViewed } from "@/lib/history";
 import { siteUrl } from "@/lib/site-url";
@@ -51,7 +56,7 @@ function Gallery({ item }: { item: CatalogItem }) {
               alt={image.alt}
               fill
               preload
-              unoptimized={image.src.endsWith(".svg")}
+              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
               sizes="(min-width: 1024px) 560px, 100vw"
               className={image.fit === "contain" ? "object-contain p-6" : "object-cover"}
             />
@@ -88,7 +93,14 @@ function Gallery({ item }: { item: CatalogItem }) {
                 aria-current={i === index}
                 className={`relative block size-16 overflow-hidden rounded-lg border-2 sm:size-20 ${i === index ? "border-burgundy" : "border-gold/30"}`}
               >
-                <Image src={img.src} alt="" fill unoptimized={img.src.endsWith(".svg")} sizes="80px" className="object-cover" />
+                <Image
+                  src={img.src}
+                  alt=""
+                  fill
+                  unoptimized={img.src.endsWith(".svg") || img.src.startsWith("/api/media/")}
+                  sizes="80px"
+                  className="object-cover"
+                />
               </button>
             </li>
           ))}
@@ -101,7 +113,14 @@ function Gallery({ item }: { item: CatalogItem }) {
         </h2>
         {image && (
           <div className="relative aspect-square w-full">
-            <Image src={image.src} alt={image.alt} fill unoptimized={image.src.endsWith(".svg")} sizes="820px" className="object-contain" />
+            <Image
+              src={image.src}
+              alt={image.alt}
+              fill
+              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
+              sizes="820px"
+              className="object-contain"
+            />
           </div>
         )}
       </QuickViewDialog>
@@ -118,9 +137,21 @@ function InfoBlock({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-export function ItemDetailView({ itemKey }: { itemKey: string }) {
+export function ItemDetailView({
+  itemKey,
+  item: initialItem,
+  related: initialRelated,
+  includedProducts: initialIncluded,
+  categoryTitle,
+}: {
+  itemKey: string;
+  item?: CatalogItem;
+  related?: CatalogItem[];
+  includedProducts?: CatalogItem[];
+  categoryTitle?: string;
+}) {
   const router = useRouter();
-  const item = getItemByKey(itemKey)!;
+  const item = initialItem ?? resolveRuntimeItemByKey(itemKey) ?? getItemByKey(itemKey)!;
   const [variantId, setVariantId] = useState(item.variants[0].id);
   const [quantity, setQuantity] = useState(1);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
@@ -128,16 +159,29 @@ export function ItemDetailView({ itemKey }: { itemKey: string }) {
   const savings = variant.mrp && variant.mrp > variant.price ? variant.mrp - variant.price : 0;
   const soldOut = item.availability === "out_of_stock" || variant.stock === 0;
   const stock = soldOut ? stockLabel.out_of_stock : stockLabel[item.availability];
+  const resolvedCategoryName =
+    categoryTitle ?? resolveRuntimeCategoryName(item.categorySlug) ?? categoryName(item.categorySlug);
 
-  useEffect(() => recordView(item.key), [item.key]);
+  useEffect(() => {
+    registerCatalogItems([item, ...(initialRelated ?? []), ...(initialIncluded ?? [])]);
+    recordView(item.key);
+  }, [item, initialRelated, initialIncluded]);
 
   const recentKeys = useRecentlyViewed();
   const recent = useMemo(
-    () => recentKeys.filter((k) => k !== item.key).map(getItemByKey).filter((x): x is CatalogItem => !!x).slice(0, 4),
+    () =>
+      recentKeys
+        .filter((k) => k !== item.key)
+        .map((k) => resolveRuntimeItemByKey(k) ?? getItemByKey(k))
+        .filter((x): x is CatalogItem => !!x)
+        .slice(0, 4),
     [recentKeys, item.key],
   );
-  const related = useMemo(() => relatedItems(item, 4), [item]);
-  const together = useMemo(() => (item.kind === "combo" ? productsInCombo(item).slice(0, 4) : []), [item]);
+  const related = useMemo(() => initialRelated ?? relatedItems(item, 4), [initialRelated, item]);
+  const together = useMemo(
+    () => initialIncluded ?? (item.kind === "combo" ? productsInCombo(item).slice(0, 4) : []),
+    [initialIncluded, item],
+  );
 
   // Mobile sticky bar: shown only while the main purchase buttons are off-screen.
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -172,7 +216,7 @@ ${siteUrl}${item.href}`,
               "Combo Pack"
             ) : item.categorySlug ? (
               <Link href={categoryHref(item.categorySlug)} className="hover:text-burgundy hover:underline">
-                {categoryName(item.categorySlug)}
+                {resolvedCategoryName}
               </Link>
             ) : null}
           </p>
@@ -321,7 +365,13 @@ ${siteUrl}${item.href}`,
         <InfoBlock title="Product Details">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="font-semibold text-umber">Type</dt>
-            <dd>{item.kind === "combo" ? "Combo pack" : categoryName(item.categorySlug)}</dd>
+            <dd>{item.kind === "combo" ? "Combo pack" : resolvedCategoryName}</dd>
+            {item.sku && (
+              <>
+                <dt className="font-semibold text-umber">SKU</dt>
+                <dd className="font-mono text-xs">{item.sku}</dd>
+              </>
+            )}
             <dt className="font-semibold text-umber">{item.kind === "combo" ? "Pack size" : "Sizes"}</dt>
             <dd>{item.variants.map((v) => v.label).join(", ")}</dd>
             <dt className="font-semibold text-umber">Origin</dt>

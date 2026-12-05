@@ -13,9 +13,32 @@ const slug = z
   .max(80)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and hyphens only");
 const rupees = z.coerce.number().int("Whole rupees only").min(0).max(1_000_000);
+const requiredRupees = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : v),
+  z.coerce.number({ error: "Selling price is required" }).int("Whole rupees only").min(0, "Price must be ₹0 or more").max(1_000_000),
+);
 const optionalRupees = z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), rupees.optional());
 const text = (max: number) => z.string().trim().max(max);
-const optionalText = (max: number) => z.preprocess((v) => (v === "" ? undefined : v), text(max).optional());
+const optionalText = (max: number) => z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), text(max).optional());
+/** Built-in static image path preserved when importing existing storefront products. */
+export const staticImagePath = z
+  .string()
+  .trim()
+  .regex(/^\/images\/[a-zA-Z0-9/_.-]+\.(?:svg|jpg|jpeg|png|webp|avif|gif)$/, "Invalid built-in image path");
+export const optionalStaticImagePath = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : v),
+  staticImagePath.optional(),
+);
+export const skuSchema = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : v),
+  z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{2,40}$/, "SKU: 2–40 letters, numbers, hyphens or underscores")
+    .optional(),
+);
+export const sweetCategoryValues = ["chikkis", "laddus", "traditional-sweets", "jaggery-treats"] as const;
 /** S3 object key inside the media/ prefix (images + videos). */
 const MEDIA_FOLDER_PATTERN = "(?:products|combos|categories|homepage|reviews)";
 export const imageMediaKey = z
@@ -49,6 +72,7 @@ export const categoryInput = z.object({
   name: text(80).min(2, "Name is required"),
   description: text(1000).default(""),
   imageKey: imageMediaKey.optional(),
+  fallbackImageUrl: optionalStaticImagePath,
   displayOrder: z.coerce.number().int().min(0).max(9999).default(0),
   visible: z.boolean().default(true),
 });
@@ -60,22 +84,33 @@ export const variantInput = z
   .object({
     id: z.string().trim().regex(/^[a-z0-9-]{1,30}$/, "Variant id: lowercase letters, numbers, hyphens"),
     label: text(40).min(1, "Size label is required"),
-    price: rupees,
+    price: requiredRupees,
     mrp: optionalRupees,
     stock: z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), z.coerce.number().int().min(0).max(100000).optional()),
   })
   .refine((v) => v.mrp === undefined || v.mrp >= v.price, { message: "Original price must be ≥ selling price", path: ["mrp"] });
 
+export const nutritionRowInput = z.object({
+  label: text(60).min(1, "Nutrition label is required"),
+  value: text(60).min(1, "Nutrition value is required"),
+});
+
 export const productInput = z.object({
   name: text(120).min(2, "Name is required"),
   slug,
+  sku: skuSchema,
+  shortDescription: optionalText(280),
   description: text(4000).default(""),
   categoryId: slug,
   variants: z.array(variantInput).min(1, "Add at least one size").max(12),
   images: z.array(imageMediaKey).max(12).default([]),
+  fallbackImageUrl: optionalStaticImagePath,
   badge: optionalText(40),
   ingredients: optionalText(2000),
   storage: optionalText(1000),
+  tags: z.array(text(40).min(1)).max(15).default([]),
+  sweetCategories: z.array(z.enum(sweetCategoryValues)).max(4).default([]),
+  nutrition: z.array(nutritionRowInput).max(12).default([]),
   availability: availability.default("in_stock"),
   isBestseller: z.boolean().default(false),
   isFeatured: z.boolean().default(false),
@@ -86,6 +121,11 @@ export type ProductInput = z.infer<typeof productInput>;
 export type Product = ProductInput & { productId: string; createdAt: string; updatedAt: string; version: number };
 
 // ---------------------------------------------------------------- combos
+export const comboIncludedItemInput = z.object({
+  name: text(80).min(1, "Item name is required"),
+  quantity: optionalText(40),
+});
+
 export const comboInput = z
   .object({
     name: text(120).min(2, "Name is required"),
@@ -93,18 +133,25 @@ export const comboInput = z
     description: text(4000).default(""),
     items: z
       .array(z.object({ productId: z.string().regex(/^prd_[a-z0-9]+$/), quantity: z.coerce.number().int().min(1).max(50) }))
-      .min(1, "Add at least one product"),
-    price: rupees,
+      .default([]),
+    includedItems: z.array(comboIncludedItemInput).max(20).default([]),
+    price: requiredRupees,
     mrp: optionalRupees,
     packSize: optionalText(40),
     badge: optionalText(40),
     images: z.array(imageMediaKey).max(12).default([]),
+    fallbackImageUrl: optionalStaticImagePath,
     availability: availability.default("in_stock"),
     isFeatured: z.boolean().default(false),
     visible: z.boolean().default(true),
     displayOrder: z.coerce.number().int().min(0).max(9999).default(100),
   })
-  .refine((v) => v.mrp === undefined || v.mrp >= v.price, { message: "Original price must be ≥ combo price", path: ["mrp"] });
+  .refine((v) => v.mrp === undefined || v.mrp >= v.price, { message: "Original price must be ≥ combo price", path: ["mrp"] })
+  .superRefine((v, ctx) => {
+    if (v.items.length === 0 && v.includedItems.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["items"], message: "Add at least one product or included item" });
+    }
+  });
 export type ComboInput = z.infer<typeof comboInput>;
 export type Combo = ComboInput & { comboId: string; createdAt: string; updatedAt: string; version: number };
 
@@ -228,6 +275,9 @@ export const settingsInput = z.object({
   codEnabled: z.boolean().default(false),
   announcement: z.array(text(120)).max(8).default([]),
   announcementBar: announcementBarInput.optional(),
+  suppressedStaticSlugs: z.array(slug).max(100).default([]),
+  suppressedStaticCategorySlugs: z.array(slug).max(100).default([]),
+  suppressedStaticComboSlugs: z.array(slug).max(100).default([]),
 });
 export type StoreSettings = z.infer<typeof settingsInput>;
 

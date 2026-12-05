@@ -10,7 +10,7 @@
 import { categories, categoryHref, type CategorySlug } from "@/content/categories";
 import { comboHref, featuredCombos, type ComboItem } from "@/content/combos";
 import { productHref, products, type ProductFaq, type ProductImage } from "@/content/products";
-import { sweetsAndChikkis } from "@/content/sweets";
+import { sweetsAndChikkis, type SweetCategory } from "@/content/sweets";
 
 export type CatalogKind = "product" | "combo";
 
@@ -30,10 +30,12 @@ export type CatalogItem = {
   key: string;
   kind: CatalogKind;
   slug: string;
+  sku?: string;
   name: string;
+  shortDescription?: string;
   description?: string;
   href: string;
-  categorySlug: CategorySlug | null;
+  categorySlug: CategorySlug | string | null;
   images: ProductImage[];
   variants: CatalogVariant[];
   badge?: string;
@@ -47,6 +49,8 @@ export type CatalogItem = {
   faqs?: ProductFaq[];
   includedItems?: ComboItem[];
   packSize?: string;
+  tags?: string[];
+  sweetCategories?: SweetCategory[];
   isDemo?: boolean;
 };
 
@@ -105,6 +109,7 @@ function build(): CatalogItem[] {
       storage: existing?.storage,
       nutrition: existing?.nutrition,
       faqs: existing?.faqs,
+      sweetCategories: [...s.categories],
       isDemo: true,
     };
     bySlug.set(s.slug, merged);
@@ -150,7 +155,7 @@ export const fromPrice = (item: CatalogItem) => Math.min(...item.variants.map((v
 
 export const itemsInCategory = (slug: string) => catalogProducts.filter((i) => i.categorySlug === slug);
 
-export const categoryName = (slug: CategorySlug | null) =>
+export const categoryName = (slug: CategorySlug | string | null) =>
   slug ? categories.find((c) => c.slug === slug)?.name : undefined;
 
 export { categoryHref };

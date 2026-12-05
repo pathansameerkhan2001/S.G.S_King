@@ -1,9 +1,15 @@
 import { LeafSprig } from "@/components/decor/Ornaments";
-import { comboSection, featuredCombos } from "@/content/combos";
+import { comboSection } from "@/content/combos";
+import { getStorefrontCatalogData } from "@/lib/server/storefront-catalog";
+import { catalogItemToComboProduct } from "@/lib/storefront/catalog-merge";
 
 import { ComboCarousel } from "./ComboCarousel";
 
-export function ComboProductsSection() {
+export async function ComboProductsSection() {
+  const { combos: comboItems } = await getStorefrontCatalogData();
+  if (comboItems.length === 0) return null;
+  const comboProducts = comboItems.map(catalogItemToComboProduct);
+
   return (
     <section
       aria-labelledby="combo-products-heading"
@@ -34,7 +40,7 @@ export function ComboProductsSection() {
         </header>
 
         <div className="mx-auto mt-6 max-w-[1280px] sm:mt-8">
-          <ComboCarousel combos={featuredCombos} />
+          <ComboCarousel combos={comboProducts} catalogItems={comboItems} />
         </div>
       </div>
     </section>

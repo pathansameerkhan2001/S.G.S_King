@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { categories } from "@/content/categories";
 import { policies } from "@/content/policies";
-import { catalogCombos, catalogProducts } from "@/lib/catalog";
 import { sessionCookieName, validateSessionValue } from "@/lib/server/auth";
 import { ConfigError, getAuthConfig } from "@/lib/server/env";
 
@@ -10,12 +8,10 @@ import { ConfigError, getAuthConfig } from "@/lib/server/env";
  * 1) Admin gate: every /admin and /api/admin request (except login/auth)
  *    must carry a valid, unexpired ADMIN session. Pages and APIs re-check
  *    server-side (defence in depth); this stops unauthenticated requests early.
- * 2) Storefront: real 404 status for unknown slugs on dynamic routes.
+ * 2) Storefront: real 404 status for unknown policy slugs. Product/combo/category
+ *    slugs are dynamic (DynamoDB + static fallback) and call notFound() in their pages.
  */
 const known: Record<string, Set<string>> = {
-  products: new Set(catalogProducts.map((p) => p.slug)),
-  combos: new Set(catalogCombos.map((c) => c.slug)),
-  categories: new Set(categories.map((c) => c.slug)),
   policies: new Set(policies.map((p) => p.slug)),
 };
 
@@ -67,9 +63,6 @@ export const config = {
     "/admin",
     "/admin/:path*",
     "/api/admin/:path*",
-    "/products/:path+",
-    "/combos/:path+",
-    "/categories/:path+",
     "/policies/:path+",
   ],
 };

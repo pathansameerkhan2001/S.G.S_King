@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
 
-import { categories } from "@/content/categories";
+import { categories as staticCategories, type Category } from "@/content/categories";
 import { routes } from "@/content/site";
 
 type SearchPanelProps = {
@@ -12,17 +12,16 @@ type SearchPanelProps = {
   id: string;
   onClose: () => void;
   panelRef: RefObject<HTMLDivElement | null>;
+  categories?: readonly Category[];
 };
-
-const suggestions = categories.slice(0, 5);
 
 /**
  * Drop-down search bar under the header.
- * UI-ready: submits `?q=` to the shop route; product search is not
- * connected to a backend yet.
+ * Submits `?q=` to `/search` backed by the live catalog.
  */
-export function SearchPanel({ open, id, onClose, panelRef }: SearchPanelProps) {
+export function SearchPanel({ open, id, onClose, panelRef, categories = staticCategories }: SearchPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestions = categories.slice(0, 5);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();

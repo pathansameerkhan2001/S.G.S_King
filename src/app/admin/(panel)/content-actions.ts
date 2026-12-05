@@ -95,6 +95,11 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
       announcement: current.data?.announcementBar
         ? current.data.announcementBar.items.map((i) => i.label).slice(0, 8)
         : parsed.data.announcement,
+      suppressedStaticSlugs: current.data?.suppressedStaticSlugs ?? parsed.data.suppressedStaticSlugs ?? [],
+      suppressedStaticCategorySlugs:
+        current.data?.suppressedStaticCategorySlugs ?? parsed.data.suppressedStaticCategorySlugs ?? [],
+      suppressedStaticComboSlugs:
+        current.data?.suppressedStaticComboSlugs ?? parsed.data.suppressedStaticComboSlugs ?? [],
     };
     await writeDoc("settings", merged, current.etag);
   } catch (e) {

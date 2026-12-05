@@ -2,53 +2,58 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { categories, categoryHref } from "@/content/categories";
-import { categoryDetails } from "@/content/categoryDetails";
-import { itemsInCategory } from "@/lib/catalog";
+import { CardGridSkeleton } from "@/components/ui/Skeletons";
+import { categories as staticCategories, categoryHref } from "@/content/categories";
+import {
+  getStorefrontCatalogData,
+  getStorefrontCategory,
+  getStorefrontItemsInCategory,
+} from "@/lib/server/storefront-catalog";
 
 export function generateStaticParams() {
-  return categories.map((c) => ({ slug: c.slug }));
+  return staticCategories.map((c) => ({ slug: c.slug }));
 }
-
-const findCategory = (slug: string) => categories.find((c) => c.slug === slug);
 
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const category = findCategory(slug);
+  const category = await getStorefrontCategory(slug);
   if (!category) return {};
-  const details = categoryDetails[category.slug];
   return {
     title: category.name,
-    description: details.description,
+    description: category.description,
     alternates: { canonical: categoryHref(category.slug) },
     openGraph: {
       title: `${category.name} | S.G.S King Foods`,
-      description: details.description,
+      description: category.description,
       url: categoryHref(category.slug),
       images: [{ url: category.image.src, alt: category.image.alt }],
     },
   };
 }
 
-export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
+async function CategoryContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const category = findCategory(slug);
+  const [{ categories }, items] = await Promise.all([
+    getStorefrontCatalogData(),
+    getStorefrontItemsInCategory(slug),
+  ]);
+  const category = categories.find((c) => c.slug === slug);
   if (!category) notFound();
 
-  const details = categoryDetails[category.slug];
-  const items = itemsInCategory(category.slug);
   const related = categories.filter((c) => c.slug !== category.slug);
+  const categoryOptions = categories.map((c) => ({ slug: c.slug, name: c.name }));
 
   return (
     <>
       <PageHero
-        eyebrow={details.tagline}
+        eyebrow={category.tagline}
         title={category.name}
-        description={details.description}
+        description={category.description}
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Shop", href: "/shop" },
@@ -56,7 +61,15 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         ]}
       >
         <div className="relative mx-auto mt-6 aspect-[5/4] w-40 overflow-hidden rounded-full border-4 border-ivory shadow-card ring-1 ring-gold/50 sm:w-48">
-          <Image src={category.image.src} alt={category.image.alt} fill unoptimized sizes="192px" className="object-cover" preload />
+          <Image
+            src={category.image.src}
+            alt={category.image.alt}
+            fill
+            unoptimized={category.image.src.endsWith(".svg") || category.image.src.startsWith("/api/media/")}
+            sizes="192px"
+            className="object-cover"
+            preload
+          />
         </div>
       </PageHero>
 
@@ -64,6 +77,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
           <CatalogBrowser
             items={items}
+            categories={categoryOptions}
             showCategoryFilter={false}
             showTypeFilter={false}
             searchPlaceholder={`Search ${category.name}…`}
@@ -83,7 +97,14 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
                   className="group flex h-full flex-col items-center gap-2 rounded-2xl border border-gold/30 bg-ivory p-3 text-center transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-gold/70"
                 >
                   <span className="relative aspect-square w-full max-w-24 overflow-hidden rounded-full border border-gold/40">
-                    <Image src={c.image.src} alt="" fill unoptimized sizes="96px" className="scale-125 object-cover object-[50%_60%]" />
+                    <Image
+                      src={c.image.src}
+                      alt=""
+                      fill
+                      unoptimized={c.image.src.endsWith(".svg") || c.image.src.startsWith("/api/media/")}
+                      sizes="96px"
+                      className="scale-125 object-cover object-[50%_60%]"
+                    />
                   </span>
                   <span className="font-display text-[1rem] font-semibold leading-tight text-burgundy">{c.name}</span>
                 </Link>
@@ -93,5 +114,21 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         </div>
       </section>
     </>
+  );
+}
+
+export default function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="heritage-paper">
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-12 sm:px-8 lg:px-10">
+            <CardGridSkeleton count={4} />
+          </div>
+        </div>
+      }
+    >
+      <CategoryContent params={params} />
+    </Suspense>
   );
 }

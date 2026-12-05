@@ -4,8 +4,10 @@ import { Menu, Search, ShoppingBag, ShoppingCart, User } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { categories as staticCategories, type Category } from "@/content/categories";
 import { routes } from "@/content/site";
 import { useDismiss, type DismissReason } from "@/hooks/useDismiss";
+import { registerCatalogCategories } from "@/lib/catalog-runtime";
 import { useCartCount } from "@/lib/cart/store";
 
 import { CartPreview } from "./CartPreview";
@@ -22,12 +24,16 @@ const iconButton =
  * Main site header. Sticky; the large logo overlaps the hero at the top of
  * the page and shrinks into the bar once the visitor scrolls.
  */
-export function Header() {
+export function Header({ categories = staticCategories }: { categories?: readonly Category[] }) {
   const cartCount = useCartCount();
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    registerCatalogCategories(categories.map((c) => ({ slug: c.slug, name: c.name })));
+  }, [categories]);
 
   const searchId = useId();
   const cartId = useId();
@@ -102,7 +108,7 @@ export function Header() {
         <span aria-hidden="true" className="mx-5 hidden h-12 w-px shrink-0 bg-umber/30 lg:block xl:mx-10" />
 
         <div className="flex flex-1 justify-center">
-          <DesktopNavigation />
+          <DesktopNavigation categories={categories} />
         </div>
 
         <span aria-hidden="true" className="mx-4 hidden h-12 w-px shrink-0 bg-umber/30 lg:block xl:mx-8" />
@@ -193,10 +199,11 @@ export function Header() {
         id={searchId}
         onClose={() => closeSearch("escape")}
         panelRef={searchPanelRef}
+        categories={categories}
       />
     </header>
     {/* Rendered outside <header>: its backdrop-filter would otherwise trap the fixed drawer */}
-    <MobileNavigation open={menuOpen} id={menuId} onClose={closeMenu} />
+    <MobileNavigation open={menuOpen} id={menuId} onClose={closeMenu} categories={categories} />
     </>
   );
 }

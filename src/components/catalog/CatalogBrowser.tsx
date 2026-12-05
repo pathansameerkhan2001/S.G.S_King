@@ -4,7 +4,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { categories } from "@/content/categories";
+import { categories as staticCategories } from "@/content/categories";
 import {
   fromPrice,
   matchesQuery,
@@ -14,6 +14,7 @@ import {
   type CatalogKind,
   type SortKey,
 } from "@/lib/catalog";
+import { registerCatalogCategories, registerCatalogItems } from "@/lib/catalog-runtime";
 
 import { CatalogGrid } from "./CatalogGrid";
 
@@ -35,8 +36,11 @@ export type BrowserState = {
 
 export const emptyState: BrowserState = { query: "", categories: [], types: [], price: null, inStock: false, sort: "featured" };
 
+type CategoryOption = { slug: string; name: string };
+
 type CatalogBrowserProps = {
   items: CatalogItem[];
+  categories?: CategoryOption[];
   initial?: Partial<BrowserState>;
   /** Show category / type filters (shop and search). Category pages hide them. */
   showCategoryFilter?: boolean;
@@ -84,6 +88,7 @@ function writeUrl(s: BrowserState) {
 
 export function CatalogBrowser({
   items,
+  categories = staticCategories as unknown as CategoryOption[],
   initial,
   showCategoryFilter = true,
   showTypeFilter = true,
@@ -99,6 +104,11 @@ export function CatalogBrowser({
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const searchId = useId();
   const sortId = useId();
+
+  useEffect(() => {
+    registerCatalogItems(items);
+    registerCatalogCategories(categories);
+  }, [items, categories]);
 
   const results = useMemo(() => applyFilters(items, state), [items, state]);
   const shown = results.slice(0, visibleCount);

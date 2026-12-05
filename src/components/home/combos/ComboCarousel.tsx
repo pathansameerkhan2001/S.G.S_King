@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ComboProductCard } from "@/components/product/ComboProductCard";
 import type { ComboProduct } from "@/content/combos";
+import type { CatalogItem } from "@/lib/catalog";
+import { registerCatalogItems } from "@/lib/catalog-runtime";
 
 import { ComboQuickView } from "./ComboQuickView";
 
@@ -23,12 +25,16 @@ const cardWidth = [
 const arrow =
   "absolute top-[30%] z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full border border-gold/50 bg-ivory/95 text-burgundy shadow-[0_8px_20px_-10px_rgba(101,10,22,0.55)] backdrop-blur-sm transition-[opacity,background-color,color] duration-300 hover:border-burgundy hover:bg-burgundy hover:text-ivory disabled:pointer-events-none disabled:opacity-0 md:grid";
 
-export function ComboCarousel({ combos }: { combos: ComboProduct[] }) {
+export function ComboCarousel({ combos, catalogItems }: { combos: ComboProduct[]; catalogItems?: CatalogItem[] }) {
   const reduceMotion = useReducedMotion() ?? false;
   const scrollerRef = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   const [quickView, setQuickView] = useState<ComboProduct | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (catalogItems?.length) registerCatalogItems(catalogItems);
+  }, [catalogItems]);
 
   // Track whether we can scroll further in each direction.
   useEffect(() => {

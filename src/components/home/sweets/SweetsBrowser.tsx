@@ -1,21 +1,33 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ProductCarousel } from "@/components/product/ProductCarousel";
 import { QuickViewDialog } from "@/components/product/QuickViewDialog";
 import { SweetProductCard } from "@/components/product/SweetProductCard";
 import { sweetFilters, type SweetCategory, type SweetProduct } from "@/content/sweets";
+import type { CatalogItem } from "@/lib/catalog";
+import { registerCatalogItems } from "@/lib/catalog-runtime";
 
 import { SWEET_QUICK_VIEW_TITLE_ID, SweetQuickView } from "./SweetQuickView";
 
 type FilterId = SweetCategory | "all";
 
 /** Filter chips + carousel + quick view for the Sweets & Chikkis section. */
-export function SweetsBrowser({ products }: { products: SweetProduct[] }) {
+export function SweetsBrowser({
+  products,
+  catalogItems,
+}: {
+  products: SweetProduct[];
+  catalogItems?: CatalogItem[];
+}) {
   const [filter, setFilter] = useState<FilterId>("all");
   const [quickView, setQuickView] = useState<SweetProduct | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (catalogItems?.length) registerCatalogItems(catalogItems);
+  }, [catalogItems]);
 
   // Only offer filters that have at least one product.
   const filters = useMemo(
