@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import type { ActionState } from "@/components/admin/forms";
 import { fieldErrors, productInput } from "@/lib/admin/schemas";
+import { defaultStaticSku } from "@/lib/admin/static-catalog-seed";
 import { readPayload } from "@/lib/server/admin-data";
 import { requireAdmin } from "@/lib/server/auth";
 import { actionError } from "@/lib/server/load";
@@ -19,22 +20,26 @@ import {
   updateStaticSlugSuppression,
 } from "@/lib/server/repo/catalog";
 import { verifyMediaObject } from "@/lib/server/repo/media";
+import { isCatalogRecordVisible } from "@/lib/storefront/catalog-merge";
 
 type Payload = { productId?: string; version?: number; data: unknown };
 
-function revalidateCatalogPaths(slug?: string, categoryId?: string) {
+function revalidateCatalogPaths(slug?: string, categoryId?: string, previous?: { slug?: string; categoryId?: string }) {
   updateTag("catalog");
   updateTag("products");
   updateTag("categories");
   updateTag("combos");
   revalidatePath("/admin/products");
   revalidatePath("/admin");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   revalidatePath("/shop");
   revalidatePath("/search");
+  revalidatePath("/api/catalog");
   revalidatePath("/sitemap.xml");
   if (slug) revalidatePath(`/products/${slug}`);
+  if (previous?.slug && previous.slug !== slug) revalidatePath(`/products/${previous.slug}`);
   if (categoryId) revalidatePath(`/categories/${categoryId}`);
+  if (previous?.categoryId && previous.categoryId !== categoryId) revalidatePath(`/categories/${previous.categoryId}`);
 }
 
 export async function saveProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -53,6 +58,7 @@ export async function saveProduct(_prev: ActionState, formData: FormData): Promi
   }
 
   let productId = payload.productId;
+  let previous: { slug?: string; categoryId?: string } | undefined;
   try {
     let cat = await getCategory(parsed.data.categoryId);
     if (!cat) {
@@ -75,6 +81,8 @@ export async function saveProduct(_prev: ActionState, formData: FormData): Promi
     }
 
     if (productId) {
+      const existing = await getProduct(productId);
+      if (existing) previous = { slug: existing.slug, categoryId: existing.categoryId };
       await updateProduct(productId, parsed.data, Number(payload.version));
     } else {
       productId = await createProduct(parsed.data);
@@ -88,7 +96,7 @@ export async function saveProduct(_prev: ActionState, formData: FormData): Promi
     return actionError(e);
   }
 
-  revalidateCatalogPaths(parsed.data.slug, parsed.data.categoryId);
+  revalidateCatalogPaths(parsed.data.slug, parsed.data.categoryId, previous);
   redirect(`/admin/products?saved=${encodeURIComponent(parsed.data.name)}`);
 }
 
@@ -101,13 +109,13 @@ export async function toggleProductVisibility(formData: FormData) {
     if (!/^prd_[a-z0-9]+$/.test(id)) throw new Error("Invalid product");
     const existing = await getProduct(id);
     if (!existing) throw new Error("Product not found in DynamoDB.");
-    const nextVisible = !existing.visible;
+    const nextVisible = !isCatalogRecordVisible(existing as typeof existing & { isActive?: boolean; status?: string });
     await updateProduct(
       id,
       {
         name: existing.name,
         slug: existing.slug,
-        sku: existing.sku,
+        sku: existing.sku ?? defaultStaticSku(existing.slug),
         shortDescription: existing.shortDescription,
         description: existing.description,
         categoryId: existing.categoryId,

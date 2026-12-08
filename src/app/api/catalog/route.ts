@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { getStorefrontCatalogData } from "@/lib/server/storefront-catalog";
 
 export async function GET() {
+  await connection();
   const { items, categories } = await getStorefrontCatalogData();
   return NextResponse.json(
     {
@@ -11,7 +12,7 @@ export async function GET() {
     },
     {
       headers: {
-        "Cache-Control": "public, max-age=30, stale-while-revalidate=120",
+        "Cache-Control": "public, max-age=0, must-revalidate",
       },
     },
   );

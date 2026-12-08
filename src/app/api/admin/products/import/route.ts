@@ -1,4 +1,4 @@
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { categories as staticCategories } from "@/content/categories";
@@ -144,14 +144,15 @@ export async function POST(request: Request) {
     }
 
     if (created > 0 || updated > 0) {
-      updateTag("catalog");
-      updateTag("products");
-      updateTag("categories");
+      revalidateTag("catalog", { expire: 0 });
+      revalidateTag("products", { expire: 0 });
+      revalidateTag("categories", { expire: 0 });
       revalidatePath("/admin/products");
       revalidatePath("/admin");
-      revalidatePath("/");
+      revalidatePath("/", "layout");
       revalidatePath("/shop");
       revalidatePath("/search");
+      revalidatePath("/api/catalog");
       revalidatePath("/sitemap.xml");
     }
 

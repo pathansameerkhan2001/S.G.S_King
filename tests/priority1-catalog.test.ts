@@ -22,6 +22,8 @@ import {
 import {
   catalogItemToComboProduct,
   dynamoComboToCatalogItem,
+  dynamoProductToCatalogItem,
+  isCatalogRecordVisible,
   mergeCatalogForStorefront,
   mergeCategoriesForAdmin,
   mergeCombosForAdmin,
@@ -323,4 +325,33 @@ test("Admin Products, Categories, and Combos mutations all invoke updateTag('cat
     assert.match(src, /updateTag\(["']catalog["']\)/, `${path.basename(path.dirname(filePath))} must call updateTag("catalog")`);
     assert.match(src, /revalidatePath\(["']\/["']/, `${path.basename(path.dirname(filePath))} must revalidate "/"`);
   }
+
+  const importRouteSrc = fs.readFileSync(path.join(process.cwd(), "src/app/api/admin/products/import/route.ts"), "utf8");
+  assert.match(importRouteSrc, /revalidateTag\(["']catalog["'],\s*\{\s*expire:\s*0\s*\}\)/);
+  assert.doesNotMatch(importRouteSrc, /\bupdateTag\(/);
+});
+
+test("Visibility normalization treats missing visible/status fields as active and backfills missing legacy SKU", () => {
+  assert.equal(isCatalogRecordVisible({}), true);
+  assert.equal(isCatalogRecordVisible({ visible: undefined }), true);
+  assert.equal(isCatalogRecordVisible({ visible: true }), true);
+  assert.equal(isCatalogRecordVisible({ visible: false }), false);
+  assert.equal(isCatalogRecordVisible({ isActive: false }), false);
+  assert.equal(isCatalogRecordVisible({ status: "hidden" }), false);
+
+  const legacyNoSku = makeDynamoProduct({
+    productId: "prd_legacy1",
+    slug: "legacy-test-product",
+    sku: undefined as unknown as string,
+    visible: undefined as unknown as boolean,
+  });
+  const catalogItem = dynamoProductToCatalogItem(legacyNoSku);
+  assert.equal(catalogItem.sku, "SGS-LEGACY-TEST-PRODUCT");
+
+  const storefront = mergeCatalogForStorefront({
+    dynamoProducts: [legacyNoSku],
+    dynamoCategories: [],
+    dynamoCombos: [],
+  });
+  assert.ok(storefront.products.some((p) => p.slug === "legacy-test-product"));
 });

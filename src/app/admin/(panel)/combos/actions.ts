@@ -17,10 +17,11 @@ import {
   updateStaticComboSlugSuppression,
 } from "@/lib/server/repo/catalog";
 import { verifyMediaObject } from "@/lib/server/repo/media";
+import { isCatalogRecordVisible } from "@/lib/storefront/catalog-merge";
 
 type Payload = { comboId?: string; version?: number; data: unknown };
 
-function revalidateComboPaths(slug?: string) {
+function revalidateComboPaths(slug?: string, previousSlug?: string) {
   updateTag("catalog");
   updateTag("combos");
   revalidatePath("/admin/combos");
@@ -28,8 +29,10 @@ function revalidateComboPaths(slug?: string) {
   revalidatePath("/", "layout");
   revalidatePath("/shop");
   revalidatePath("/search");
+  revalidatePath("/api/catalog");
   revalidatePath("/sitemap.xml");
   if (slug) revalidatePath(`/combos/${slug}`);
+  if (previousSlug && previousSlug !== slug) revalidatePath(`/combos/${previousSlug}`);
 }
 
 export async function saveCombo(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -53,18 +56,19 @@ export async function saveCombo(_prev: ActionState, formData: FormData): Promise
       }
     }
 
+    let previousSlug: string | undefined;
     const comboId = payload.comboId
-      ? (await updateCombo(payload.comboId, parsed.data, Number(payload.version)), payload.comboId)
+      ? ((previousSlug = (await getCombo(payload.comboId))?.slug), await updateCombo(payload.comboId, parsed.data, Number(payload.version)), payload.comboId)
       : await createCombo(parsed.data);
 
     const persisted = await getCombo(comboId);
     if (!persisted) {
       return { ok: false, message: "Combo write could not be confirmed in DynamoDB." };
     }
+    revalidateComboPaths(parsed.data.slug, previousSlug);
   } catch (e) {
     return actionError(e);
   }
-  revalidateComboPaths(parsed.data.slug);
   redirect(`/admin/combos?saved=${encodeURIComponent(parsed.data.name)}`);
 }
 
@@ -77,7 +81,7 @@ export async function toggleComboVisibility(formData: FormData) {
     if (!/^cmb_[a-z0-9]+$/.test(id)) throw new Error("Invalid combo");
     const existing = await getCombo(id);
     if (!existing) throw new Error("Combo not found.");
-    const nextVisible = !existing.visible;
+    const nextVisible = !isCatalogRecordVisible(existing as typeof existing & { isActive?: boolean; status?: string });
     await updateCombo(
       existing.comboId,
       {

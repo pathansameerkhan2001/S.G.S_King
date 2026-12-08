@@ -33,7 +33,7 @@ export async function getStorefrontCatalogData(): Promise<{
   categories: StorefrontCategoryView[];
 }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag("catalog", "products", "categories", "combos");
 
   try {

@@ -16,6 +16,7 @@ import {
   updateCategory,
 } from "@/lib/server/repo/catalog";
 import { verifyMediaObject } from "@/lib/server/repo/media";
+import { isCatalogRecordVisible } from "@/lib/storefront/catalog-merge";
 
 type Payload = { isNew: boolean; version?: number; data: unknown };
 
@@ -27,6 +28,7 @@ function revalidateCategoryPaths(slug?: string) {
   revalidatePath("/", "layout");
   revalidatePath("/shop");
   revalidatePath("/search");
+  revalidatePath("/api/catalog");
   revalidatePath("/sitemap.xml");
   if (slug) revalidatePath(`/categories/${slug}`);
 }
@@ -73,7 +75,7 @@ export async function toggleCategoryVisibility(formData: FormData) {
     if (!/^[a-z0-9-]{2,80}$/.test(id)) throw new Error("Invalid category");
     const existing = await getCategory(id);
     if (!existing) throw new Error("Category not found.");
-    const nextVisible = !existing.visible;
+    const nextVisible = !isCatalogRecordVisible(existing as typeof existing & { isActive?: boolean; status?: string });
     await updateCategory(
       {
         categoryId: existing.categoryId,

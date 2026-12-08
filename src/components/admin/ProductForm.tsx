@@ -57,7 +57,7 @@ export function ProductForm({ action, product, prefill, categories, library, pre
   const [name, setName] = useState(source?.name ?? "");
   const [slug, setSlug] = useState(source?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(source));
-  const [sku, setSku] = useState(source?.sku ?? "");
+  const [sku, setSku] = useState(source?.sku ?? (source?.slug ? skuFromSlug(source.slug) : ""));
   const [skuTouched, setSkuTouched] = useState(Boolean(source?.sku));
   const [categoryId, setCategoryId] = useState(source?.categoryId ?? "");
   const [shortDescription, setShortDescription] = useState(source?.shortDescription ?? "");
@@ -533,7 +533,7 @@ export function ProductForm({ action, product, prefill, categories, library, pre
               <option value="out_of_stock">Out of stock</option>
             </select>
             <div className="mt-3">
-              <Toggle label="Visible on storefront" checked={flags.visible} onChange={(v) => setFlags((f) => ({ ...f, visible: v }))} />
+              <Toggle label="Active & visible on storefront" checked={flags.visible} onChange={(v) => setFlags((f) => ({ ...f, visible: v }))} />
               <Toggle label="Bestseller" checked={flags.isBestseller} onChange={(v) => setFlags((f) => ({ ...f, isBestseller: v }))} />
               <Toggle label="Featured" checked={flags.isFeatured} onChange={(v) => setFlags((f) => ({ ...f, isFeatured: v }))} />
             </div>

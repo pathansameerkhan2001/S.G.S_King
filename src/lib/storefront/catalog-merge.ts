@@ -70,6 +70,19 @@ export type MergedAdminComboRow = {
 
 const staticCategoryMap = new Map<string, StaticCategory>(staticCategories.map((c) => [c.slug, c]));
 
+export function isCatalogRecordVisible(record: {
+  visible?: boolean;
+  isActive?: boolean;
+  status?: string;
+}): boolean {
+  if (record.visible === false) return false;
+  if (record.isActive === false) return false;
+  if (typeof record.status === "string" && ["hidden", "inactive", "draft", "archived"].includes(record.status.trim().toLowerCase())) {
+    return false;
+  }
+  return true;
+}
+
 export function splitIngredients(raw?: string): string[] | undefined {
   if (!raw?.trim()) return undefined;
   const list = raw
@@ -92,7 +105,7 @@ export function dynamoProductToCatalogItem(p: Product): CatalogItem {
     key: itemKey("product", p.slug),
     kind: "product",
     slug: p.slug,
-    sku: p.sku,
+    sku: p.sku ?? defaultStaticSku(p.slug),
     name: p.name,
     shortDescription: p.shortDescription,
     description: p.description || p.shortDescription,
@@ -182,7 +195,7 @@ export function mergeProductsForAdmin(
     images: p.images,
     fallbackImageUrl: p.fallbackImageUrl,
     availability: p.availability,
-    visible: p.visible,
+    visible: isCatalogRecordVisible(p as Product & { isActive?: boolean; status?: string }),
     isBestseller: p.isBestseller,
     isFeatured: p.isFeatured,
     displayOrder: p.displayOrder,
@@ -230,7 +243,7 @@ export function mergeCategoriesForAdmin(
     imageKey: c.imageKey,
     fallbackImageUrl: c.fallbackImageUrl ?? staticCategoryMap.get(c.categoryId)?.image.src,
     displayOrder: c.displayOrder,
-    visible: c.visible,
+    visible: isCatalogRecordVisible(c as Category & { isActive?: boolean; status?: string }),
   }));
 
   const staticRows: MergedAdminCategoryRow[] = staticCategories
@@ -273,7 +286,7 @@ export function mergeCombosForAdmin(
     fallbackImageUrl: c.fallbackImageUrl,
     availability: c.availability,
     isFeatured: c.isFeatured,
-    visible: c.visible,
+    visible: isCatalogRecordVisible(c as Combo & { isActive?: boolean; status?: string }),
     displayOrder: c.displayOrder,
   }));
 
@@ -337,7 +350,7 @@ export function mergeCatalogForStorefront(params: {
     });
   });
   for (const cat of params.dynamoCategories) {
-    if (!cat.visible) {
+    if (!isCatalogRecordVisible(cat as Category & { isActive?: boolean; status?: string })) {
       categoryMap.delete(cat.categoryId);
       continue;
     }
@@ -362,7 +375,7 @@ export function mergeCatalogForStorefront(params: {
 
   // Products: visible DynamoDB products + unimported, unsuppressed static products
   const visibleDdbProducts = params.dynamoProducts
-    .filter((p) => p.visible)
+    .filter((p) => isCatalogRecordVisible(p as Product & { isActive?: boolean; status?: string }))
     .map(dynamoProductToCatalogItem);
 
   const fallbackProducts = catalogProducts.filter(
@@ -376,7 +389,7 @@ export function mergeCatalogForStorefront(params: {
   // Combos: visible DynamoDB combos + unimported, unsuppressed static combos
   const ddbComboBySlug = new Map(params.dynamoCombos.map((c) => [c.slug, c]));
   const visibleDdbCombos = params.dynamoCombos
-    .filter((c) => c.visible)
+    .filter((c) => isCatalogRecordVisible(c as Combo & { isActive?: boolean; status?: string }))
     .map((c) => dynamoComboToCatalogItem(c, ddbProductNames));
   const fallbackCombos = catalogCombos.filter(
     (c) => !ddbComboBySlug.has(c.slug) && !suppressedCombos.has(c.slug),
