@@ -4,9 +4,9 @@ import type { MediaKind } from "@/lib/admin/media-validation";
 import {
   announcementBarInput,
   fieldErrors,
-  heroInput,
+  heroSliderInput,
   type AnnouncementBarConfig,
-  type HeroConfig,
+  type HeroSliderConfig,
   type HomepageConfig,
   type StoreSettings,
 } from "@/lib/admin/schemas";
@@ -21,7 +21,7 @@ export type AnnouncementMutationDeps = {
   invalidate: () => void | Promise<void>;
 };
 
-export type HeroMutationDeps = {
+export type HeroSliderMutationDeps = {
   requireSession: () => Promise<{ sub: string; email?: string } | null>;
   readHomepage: () => Promise<DocResult<HomepageConfig | null>>;
   writeHomepage: (data: HomepageConfig, expectedEtag: string | null) => Promise<void>;
@@ -32,15 +32,6 @@ export type HeroMutationDeps = {
 export type MutationOutcome =
   | { saved: true }
   | { saved: false; state: ActionState };
-
-const HERO_MEDIA_FIELDS: { field: keyof HeroConfig; kind: MediaKind; label: string }[] = [
-  { field: "desktopImageKey", kind: "image", label: "Desktop image" },
-  { field: "desktopVideoKey", kind: "video", label: "Desktop video" },
-  { field: "desktopPosterKey", kind: "image", label: "Desktop video poster" },
-  { field: "mobileImageKey", kind: "image", label: "Mobile image" },
-  { field: "mobileVideoKey", kind: "video", label: "Mobile video" },
-  { field: "mobilePosterKey", kind: "image", label: "Mobile video poster" },
-];
 
 export async function saveAnnouncementBarWithDeps(
   payload: { etag: string | null; data: unknown } | null,
@@ -91,9 +82,9 @@ export async function saveAnnouncementBarWithDeps(
   }
 }
 
-export async function saveHeroWithDeps(
+export async function saveHeroSliderWithDeps(
   payload: { etag: string | null; data: unknown } | null,
-  deps: HeroMutationDeps,
+  deps: HeroSliderMutationDeps,
   mapError: (e: unknown) => ActionState,
 ): Promise<MutationOutcome> {
   const session = await deps.requireSession();
@@ -104,29 +95,43 @@ export async function saveHeroWithDeps(
     return { saved: false, state: { ok: false, message: "Invalid form submission." } };
   }
 
-  const parsed = heroInput.safeParse(payload.data);
+  const parsed = heroSliderInput.safeParse(payload.data);
   if (!parsed.success) {
     return {
       saved: false,
-      state: { ok: false, errors: fieldErrors(parsed.error), message: "Please fix the highlighted fields." },
+      state: { ok: false, errors: fieldErrors(parsed.error), message: "Please fix the highlighted slide fields." },
+    };
+  }
+
+  const ids = parsed.data.slides.map((s) => s.id);
+  if (new Set(ids).size !== ids.length) {
+    return {
+      saved: false,
+      state: { ok: false, message: "Slide IDs must be unique." },
     };
   }
 
   try {
     const mediaErrors: Record<string, string> = {};
-    for (const { field, kind, label } of HERO_MEDIA_FIELDS) {
-      const value = parsed.data[field];
-      if (typeof value === "string" && value.length > 0) {
-        const valid = await deps.verifyMedia(value, kind);
+    for (let i = 0; i < parsed.data.slides.length; i++) {
+      const slide = parsed.data.slides[i];
+      if (slide.desktopImageKey) {
+        const valid = await deps.verifyMedia(slide.desktopImageKey, "image");
         if (!valid) {
-          mediaErrors[field] = `${label} reference is missing from S3 or has an invalid file type.`;
+          mediaErrors[`slides.${i}.desktopImageKey`] = `Slide ${i + 1} desktop image is missing from S3 or invalid.`;
+        }
+      }
+      if (slide.mobileImageKey) {
+        const valid = await deps.verifyMedia(slide.mobileImageKey, "image");
+        if (!valid) {
+          mediaErrors[`slides.${i}.mobileImageKey`] = `Slide ${i + 1} mobile image is missing from S3 or invalid.`;
         }
       }
     }
     if (Object.keys(mediaErrors).length > 0) {
       return {
         saved: false,
-        state: { ok: false, errors: mediaErrors, message: "One or more selected media files could not be verified." },
+        state: { ok: false, errors: mediaErrors, message: "One or more slide images could not be verified in S3." },
       };
     }
 
@@ -138,10 +143,18 @@ export async function saveHeroWithDeps(
       };
     }
 
+    const normalizedSlider: HeroSliderConfig = {
+      ...parsed.data,
+      slides: parsed.data.slides.map((slide, index) => ({
+        ...slide,
+        displayOrder: index,
+      })),
+    };
+
     const base: HomepageConfig = current.data ?? DEFAULT_HOMEPAGE_CONFIG;
     const next: HomepageConfig = {
       ...base,
-      hero: parsed.data,
+      heroSlider: normalizedSlider,
     };
     await deps.writeHomepage(next, current.etag);
     await deps.invalidate();

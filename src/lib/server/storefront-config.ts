@@ -2,12 +2,12 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
-import type { AnnouncementBarConfig, HeroConfig } from "@/lib/admin/schemas";
+import type { AnnouncementBarConfig, HeroSliderConfig } from "@/lib/admin/schemas";
 import {
   DEFAULT_ANNOUNCEMENT_BAR_CONFIG,
-  DEFAULT_HERO_CONFIG,
+  DEFAULT_HERO_SLIDER_CONFIG,
   resolveAnnouncementBarConfig,
-  resolveHeroConfig,
+  resolveHeroSliderConfig,
 } from "@/lib/storefront/cms";
 
 import { ConfigError } from "./env";
@@ -47,21 +47,21 @@ export async function getStorefrontAnnouncementBar(): Promise<AnnouncementBarCon
 }
 
 /**
- * Reads storefront Hero configuration from S3 (`config/homepage.json`),
- * cached with `cacheTag("hero")` and invalidated immediately when saved in Admin.
+ * Reads storefront Hero Slider configuration from S3 (`config/homepage.json`),
+ * cached with `cacheTag("hero", "homepage")` and invalidated immediately when saved in Admin.
  */
-export async function getStorefrontHero(): Promise<HeroConfig> {
+export async function getStorefrontHeroSlider(): Promise<HeroSliderConfig> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag("hero", "homepage");
 
   try {
     const doc = await readDoc("homepage");
-    return resolveHeroConfig(doc.data?.hero);
+    return resolveHeroSliderConfig(doc.data);
   } catch (e) {
     if (!isRecoverableBackendError(e)) {
-      console.error("[storefront] failed to read hero config, using default", e);
+      console.error("[storefront] failed to read hero slider config, using safe fallback", e);
     }
-    return DEFAULT_HERO_CONFIG;
+    return DEFAULT_HERO_SLIDER_CONFIG;
   }
 }

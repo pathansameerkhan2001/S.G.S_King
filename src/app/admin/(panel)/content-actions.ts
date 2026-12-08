@@ -17,7 +17,7 @@ import {
 } from "@/lib/admin/schemas";
 import { readPayload } from "@/lib/server/admin-data";
 import { getAdminSession, requireAdmin } from "@/lib/server/auth";
-import { saveAnnouncementBarWithDeps, saveHeroWithDeps } from "@/lib/server/cms-service";
+import { saveAnnouncementBarWithDeps, saveHeroSliderWithDeps } from "@/lib/server/cms-service";
 import { actionError } from "@/lib/server/load";
 import { getOrder, listCategories, listProducts } from "@/lib/server/repo/catalog";
 import { readDoc, writeDoc } from "@/lib/server/repo/documents";
@@ -52,11 +52,11 @@ export async function saveAnnouncementBar(_prev: ActionState, formData: FormData
   redirect("/admin/announcement?saved=Announcement%20Bar");
 }
 
-// ---------------------------------------------------------------- hero section
+// ---------------------------------------------------------------- hero slider
 export async function saveHero(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin("/admin/hero");
   const payload = readPayload<DocPayload>(formData);
-  const outcome = await saveHeroWithDeps(
+  const outcome = await saveHeroSliderWithDeps(
     payload,
     {
       requireSession: getAdminSession,
@@ -66,7 +66,7 @@ export async function saveHero(_prev: ActionState, formData: FormData): Promise<
       invalidate: () => {
         updateTag("hero");
         updateTag("homepage");
-        revalidatePath("/");
+        revalidatePath("/", "layout");
         revalidatePath("/admin/hero");
         revalidatePath("/admin/homepage");
       },
@@ -74,7 +74,7 @@ export async function saveHero(_prev: ActionState, formData: FormData): Promise<
     actionError,
   );
   if (!outcome.saved) return outcome.state;
-  redirect("/admin/hero?saved=Hero%20Section");
+  redirect("/admin/hero?saved=Hero%20Slider");
 }
 
 // ---------------------------------------------------------------- settings
@@ -137,6 +137,7 @@ export async function saveHomepage(_prev: ActionState, formData: FormData): Prom
     const next = {
       ...parsed.data,
       hero: current.data?.hero ?? DEFAULT_HOMEPAGE_CONFIG.hero,
+      heroSlider: current.data?.heroSlider ?? DEFAULT_HOMEPAGE_CONFIG.heroSlider,
     };
     await writeDoc("homepage", next, current.etag);
   } catch (e) {

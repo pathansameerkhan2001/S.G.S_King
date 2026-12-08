@@ -2,6 +2,7 @@ import { announcements, assets, hero } from "@/content/site";
 import type {
   AnnouncementBarConfig,
   HeroConfig,
+  HeroSliderConfig,
   HomepageConfig,
   LegacyHeroConfig,
   StoreSettings,
@@ -48,8 +49,16 @@ export const DEFAULT_HERO_CONFIG: HeroConfig = {
   overlayStrength: "subtle",
 };
 
+export const DEFAULT_HERO_SLIDER_CONFIG: HeroSliderConfig = {
+  enabled: true,
+  autoplaySeconds: 5,
+  transitionStyle: "fade",
+  slides: [],
+};
+
 export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   hero: DEFAULT_HERO_CONFIG,
+  heroSlider: DEFAULT_HERO_SLIDER_CONFIG,
   featuredProductIds: [],
   collectionOrder: [],
   promoSections: [],
@@ -99,8 +108,8 @@ export function resolveAnnouncementBarConfig(settings?: StoreSettings | null): A
   return DEFAULT_ANNOUNCEMENT_BAR_CONFIG;
 }
 
-export function isLegacyHero(value: HomepageConfig["hero"]): value is LegacyHeroConfig {
-  return "heading" in value && !("headingLine1" in value);
+export function isLegacyHero(value?: HomepageConfig["hero"] | null): value is LegacyHeroConfig {
+  return Boolean(value && "heading" in value && !("headingLine1" in value));
 }
 
 export function resolveHeroConfig(rawHero?: HomepageConfig["hero"] | null): HeroConfig {
@@ -209,6 +218,84 @@ export function resolveHeroMedia(
           };
 
   return { desktop, mobile };
+}
+
+export type ResolvedHeroSlide = {
+  id: string;
+  desktopSrc: string;
+  mobileSrc: string;
+  alt: string;
+  isFallback: boolean;
+};
+
+/**
+ * Authoritative homepage hero slider config.
+ * Deliberately never falls back to legacy text-hero config (`homepage.hero`)
+ * so old text/CTA hero settings cannot override the image-only slider.
+ */
+export function resolveHeroSliderConfig(homepage?: HomepageConfig | null): HeroSliderConfig {
+  const raw = homepage?.heroSlider;
+  if (!raw) return DEFAULT_HERO_SLIDER_CONFIG;
+
+  const slides = [...(raw.slides ?? [])]
+    .map((slide, index) => ({
+      ...slide,
+      enabled: slide.enabled ?? true,
+      published: slide.published ?? false,
+      displayOrder: Number.isFinite(slide.displayOrder) ? slide.displayOrder : index,
+    }))
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  return {
+    enabled: raw.enabled ?? true,
+    autoplaySeconds: Math.min(15, Math.max(3, Number(raw.autoplaySeconds) || 5)),
+    transitionStyle: raw.transitionStyle === "slide" ? "slide" : "fade",
+    slides,
+  };
+}
+
+/**
+ * Resolves only published + enabled slides in Admin-defined order.
+ * If 0 published + enabled slides exist (while slider is enabled), returns the safe
+ * built-in hero fallback image with no text/CTA overlays.
+ */
+export function resolveStorefrontHeroSlides(
+  config: HeroSliderConfig,
+  resolveUrl: (key?: string) => string | undefined = storefrontMediaUrl,
+): ResolvedHeroSlide[] {
+  if (!config.enabled) return [];
+
+  const active = [...config.slides]
+    .filter((slide) => slide.published && slide.enabled)
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .flatMap((slide): ResolvedHeroSlide[] => {
+      const desktopUrl = resolveUrl(slide.desktopImageKey);
+      const mobileUrl = resolveUrl(slide.mobileImageKey);
+      const desktopSrc = desktopUrl ?? mobileUrl;
+      const mobileSrc = mobileUrl ?? desktopUrl;
+      if (!desktopSrc || !mobileSrc) return [];
+      return [
+        {
+          id: slide.id,
+          desktopSrc,
+          mobileSrc,
+          alt: assets.hero.alt,
+          isFallback: false,
+        },
+      ];
+    });
+
+  if (active.length > 0) return active;
+
+  return [
+    {
+      id: "fallback",
+      desktopSrc: assets.hero.src,
+      mobileSrc: assets.hero.src,
+      alt: assets.hero.alt,
+      isFallback: true,
+    },
+  ];
 }
 
 export function heroFocalPointClass(focalPoint: HeroConfig["focalPoint"], desktop: boolean): string {

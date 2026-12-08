@@ -17,7 +17,7 @@ export const adminNav: AdminNavItem[] = [
   { href: "/admin/combos", label: "Combos", icon: Gift, search: "Search combos…" },
   { href: "/admin/media", label: "Media Library", icon: ImageIcon, search: "Search media by file name…" },
   { href: "/admin/announcement", label: "Announcement Bar", icon: Megaphone },
-  { href: "/admin/hero", label: "Hero Section", icon: PanelTop },
+  { href: "/admin/hero", label: "Hero Slider", icon: PanelTop },
   { href: "/admin/homepage", label: "Homepage", icon: Home },
   { href: "/admin/reviews", label: "Reviews", icon: MessageSquareQuote, search: "Search reviews…" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, search: "Search coupon codes…" },

@@ -81,7 +81,9 @@ export function ImagePicker({
     }
     setUploading(false);
     if (fileRef.current) fileRef.current.value = "";
-    if (added.length) onChange([...value, ...added].slice(0, max));
+    if (added.length) {
+      onChange(max === 1 ? [added[added.length - 1]] : [...value, ...added].slice(0, max));
+    }
   };
 
   const move = (index: number, dir: -1 | 1) => {
@@ -187,7 +189,7 @@ export function ImagePicker({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${secondaryButton} cursor-pointer ${value.length >= max ? "pointer-events-none opacity-50" : ""}`}>
+        <label className={`${secondaryButton} cursor-pointer ${value.length >= max && max > 1 ? "pointer-events-none opacity-50" : ""}`}>
           {uploading ? (
             <Loader2 aria-hidden="true" className="size-4 animate-spin" />
           ) : isVideo ? (
@@ -201,7 +203,7 @@ export function ImagePicker({
             type="file"
             accept={acceptAttr}
             multiple={max > 1}
-            disabled={uploading || value.length >= max}
+            disabled={uploading || (value.length >= max && max > 1)}
             onChange={(e) => upload(e.target.files)}
             className="sr-only"
           />

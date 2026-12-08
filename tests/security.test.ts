@@ -3,8 +3,8 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 
 import { GET as getPublicMedia } from "@/app/api/media/[...key]/route";
-import { saveAnnouncementBarWithDeps, saveHeroWithDeps } from "@/lib/server/cms-service";
-import { DEFAULT_ANNOUNCEMENT_BAR_CONFIG, DEFAULT_HERO_CONFIG, DEFAULT_HOMEPAGE_CONFIG } from "@/lib/storefront/cms";
+import { saveAnnouncementBarWithDeps, saveHeroSliderWithDeps } from "@/lib/server/cms-service";
+import { DEFAULT_ANNOUNCEMENT_BAR_CONFIG, DEFAULT_HERO_SLIDER_CONFIG, DEFAULT_HOMEPAGE_CONFIG } from "@/lib/storefront/cms";
 import { proxy } from "@/proxy";
 
 test("Unauthorized callers cannot save Announcement Bar or Hero configuration", async () => {
@@ -28,8 +28,22 @@ test("Unauthorized callers cannot save Announcement Bar or Hero configuration", 
     assert.match(annOutcome.state.message ?? "", /Unauthorized/i);
   }
 
-  const heroOutcome = await saveHeroWithDeps(
-    { etag: null, data: DEFAULT_HERO_CONFIG },
+  const heroOutcome = await saveHeroSliderWithDeps(
+    {
+      etag: null,
+      data: {
+        ...DEFAULT_HERO_SLIDER_CONFIG,
+        slides: [
+          {
+            id: "slide-1",
+            desktopImageKey: "media/homepage/2026/12/test.jpg",
+            enabled: true,
+            published: true,
+            displayOrder: 0,
+          },
+        ],
+      },
+    },
     {
       requireSession: async () => null,
       readHomepage: async () => ({ data: DEFAULT_HOMEPAGE_CONFIG, etag: null }),
@@ -48,15 +62,23 @@ test("Unauthorized callers cannot save Announcement Bar or Hero configuration", 
   }
 });
 
-test("Invalid or missing S3 media references cannot be saved in Hero configuration", async () => {
+test("Invalid or missing S3 media references cannot be saved in Hero Slider configuration", async () => {
   let writeCalled = false;
 
-  const badFormatOutcome = await saveHeroWithDeps(
+  const badFormatOutcome = await saveHeroSliderWithDeps(
     {
       etag: null,
       data: {
-        ...DEFAULT_HERO_CONFIG,
-        desktopImageKey: "config/settings.json",
+        ...DEFAULT_HERO_SLIDER_CONFIG,
+        slides: [
+          {
+            id: "slide-bad",
+            desktopImageKey: "config/settings.json",
+            enabled: true,
+            published: true,
+            displayOrder: 0,
+          },
+        ],
       },
     },
     {
@@ -73,12 +95,20 @@ test("Invalid or missing S3 media references cannot be saved in Hero configurati
   assert.equal(badFormatOutcome.saved, false);
   assert.equal(writeCalled, false);
 
-  const missingInS3Outcome = await saveHeroWithDeps(
+  const missingInS3Outcome = await saveHeroSliderWithDeps(
     {
       etag: null,
       data: {
-        ...DEFAULT_HERO_CONFIG,
-        desktopImageKey: "media/homepage/2026/12/missing-file.jpg",
+        ...DEFAULT_HERO_SLIDER_CONFIG,
+        slides: [
+          {
+            id: "slide-missing",
+            desktopImageKey: "media/homepage/2026/12/missing-file.jpg",
+            enabled: true,
+            published: true,
+            displayOrder: 0,
+          },
+        ],
       },
     },
     {
@@ -95,7 +125,7 @@ test("Invalid or missing S3 media references cannot be saved in Hero configurati
   assert.equal(missingInS3Outcome.saved, false);
   assert.equal(writeCalled, false);
   if (!missingInS3Outcome.saved) {
-    assert.ok(missingInS3Outcome.state.errors?.desktopImageKey);
+    assert.ok(missingInS3Outcome.state.errors?.["slides.0.desktopImageKey"]);
   }
 });
 

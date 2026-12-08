@@ -4,8 +4,8 @@ import { ArrowDown, ArrowUp, PanelTop, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 
-import type { HeroConfig, HomepageConfig } from "@/lib/admin/schemas";
-import { resolveHeroConfig } from "@/lib/storefront/cms";
+import type { HeroSliderConfig, HomepageConfig } from "@/lib/admin/schemas";
+import { resolveHeroSliderConfig } from "@/lib/storefront/cms";
 
 import { FormMessage, initialActionState, inputClass, labelClass, SubmitButton, Toggle, type ActionState } from "./forms";
 import { ImagePicker, type LibraryImage } from "./ImagePicker";
@@ -40,7 +40,8 @@ export function HomepageForm({
   previews: Record<string, string>;
 }) {
   const [state, formAction, pending] = useActionState(action, initialActionState);
-  const heroSummary: HeroConfig = resolveHeroConfig(initial.hero);
+  const heroSummary: HeroSliderConfig = resolveHeroSliderConfig(initial);
+  const liveSlideCount = heroSummary.slides.filter((s) => s.published && s.enabled).length;
   const [featured, setFeatured] = useState<string[]>(initial.featuredProductIds);
   const [order, setOrder] = useState<string[]>(() => {
     const known = initial.collectionOrder.filter((id) => categories.some((c) => c.id === id));
@@ -57,7 +58,7 @@ export function HomepageForm({
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData();
-        fd.set("payload", JSON.stringify({ etag, data: { hero: initial.hero, featuredProductIds: featured, collectionOrder: order, promoSections: promos.map((p, i) => ({ ...p, order: i })) } }));
+        fd.set("payload", JSON.stringify({ etag, data: { hero: initial.hero, heroSlider: initial.heroSlider, featuredProductIds: featured, collectionOrder: order, promoSections: promos.map((p, i) => ({ ...p, order: i })) } }));
         startTransition(() => formAction(fd));
       }}
       className="max-w-5xl space-y-5"
@@ -67,21 +68,21 @@ export function HomepageForm({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Hero Section</h2>
+              <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Hero Slider</h2>
               <Badge tone={heroSummary.enabled ? "good" : "neutral"}>
-                {heroSummary.enabled ? "Enabled" : "Disabled"}
+                {heroSummary.enabled ? `${liveSlideCount} live / ${heroSummary.slides.length} total` : "Disabled"}
               </Badge>
             </div>
             <p className="font-sans text-sm text-ink">
-              {heroSummary.headingLine1} {heroSummary.headingLine2}
+              Full-width image-only carousel ({heroSummary.autoplaySeconds}s autoplay · {heroSummary.transitionStyle})
             </p>
             <p className="font-sans text-xs text-umber">
-              Copy, CTAs, desktop/mobile images &amp; videos, and framing are managed in the dedicated Hero Section editor.
+              Desktop and mobile slide images, order, and publish states are managed in the dedicated Hero Slider editor.
             </p>
           </div>
           <Link href="/admin/hero" className={secondaryButton}>
             <PanelTop aria-hidden="true" className="size-4" />
-            Manage Hero Section
+            Manage Hero Slider
           </Link>
         </div>
       </Card>

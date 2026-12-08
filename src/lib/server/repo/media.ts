@@ -14,7 +14,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { detectMediaSignature, mediaKindFromKey, type MediaKind } from "@/lib/admin/media-validation";
-import { resolveHeroConfig } from "@/lib/storefront/cms";
+import { resolveHeroSliderConfig } from "@/lib/storefront/cms";
 
 import { bucket, s3Client } from "../aws";
 import { getAwsDataConfig } from "../env";
@@ -161,14 +161,12 @@ export async function mediaUsageMap(): Promise<Map<string, string[]>> {
   combos.forEach((c) => c.images.forEach((k) => add(k, `Combo: ${c.name}`)));
   categories.forEach((c) => add(c.imageKey, `Category: ${c.name}`));
   const hp = homepage.data;
-  if (hp?.hero) {
-    const heroCfg = resolveHeroConfig(hp.hero);
-    add(heroCfg.desktopImageKey, "Homepage: Hero desktop image");
-    add(heroCfg.desktopVideoKey, "Homepage: Hero desktop video");
-    add(heroCfg.desktopPosterKey, "Homepage: Hero desktop video poster");
-    add(heroCfg.mobileImageKey, "Homepage: Hero mobile image");
-    add(heroCfg.mobileVideoKey, "Homepage: Hero mobile video");
-    add(heroCfg.mobilePosterKey, "Homepage: Hero mobile video poster");
+  if (hp?.heroSlider) {
+    const slider = resolveHeroSliderConfig(hp);
+    slider.slides.forEach((slide, i) => {
+      add(slide.desktopImageKey, `Homepage Hero Slider: Slide ${i + 1} (desktop)`);
+      add(slide.mobileImageKey, `Homepage Hero Slider: Slide ${i + 1} (mobile)`);
+    });
   }
   hp?.promoSections.forEach((sec) => add(sec.imageKey, `Homepage: ${sec.title}`));
   reviews.data.forEach((r) => add(r.imageKey, `Review: ${r.customerName}`));

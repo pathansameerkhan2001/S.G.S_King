@@ -1,169 +1,183 @@
 "use client";
 
-import { ArrowRight, Monitor, RotateCcw, Smartphone } from "lucide-react";
-import { startTransition, useActionState, useEffect, useState } from "react";
-
-import { CurvedUnderline, HeritageLandscape, LeafSprig, Mandala } from "@/components/decor/Ornaments";
-import { LocationBadge } from "@/components/home/hero/LocationBadge";
-import type { HeroConfig } from "@/lib/admin/schemas";
 import {
-  DEFAULT_HERO_CONFIG,
-  heroFocalPointClass,
-  heroOverlayClass,
-  resolveHeroMedia,
-} from "@/lib/storefront/cms";
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Globe,
+  GripVertical,
+  Monitor,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+
+import type { HeroSlide, HeroSliderConfig } from "@/lib/admin/schemas";
+import { resolveStorefrontHeroSlides, type ResolvedHeroSlide } from "@/lib/storefront/cms";
 
 import { FieldError, FormMessage, initialActionState, inputClass, labelClass, SubmitButton, Toggle, type ActionState } from "./forms";
 import { ImagePicker, type LibraryImage } from "./ImagePicker";
-import { Badge, Card, secondaryButton } from "./ui";
+import { Badge, Card, dangerButton, secondaryButton } from "./ui";
 
-function HeroPreview({
+const makeSlideId = () => `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
+  if (toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return list;
+  const next = [...list];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next.map((item, idx) => ({ ...item, displayOrder: idx }));
+}
+
+function SliderPreview({
   config,
   viewport,
+  includeDrafts,
   resolvePreviewUrl,
 }: {
-  config: HeroConfig;
+  config: HeroSliderConfig;
   viewport: "desktop" | "mobile";
+  includeDrafts: boolean;
   resolvePreviewUrl: (key?: string) => string | undefined;
 }) {
-  if (!config.enabled) {
+  const slides: ResolvedHeroSlide[] = useMemo(() => {
+    if (!includeDrafts) {
+      return resolveStorefrontHeroSlides(config, resolvePreviewUrl);
+    }
+    const draftAware: HeroSliderConfig = {
+      ...config,
+      enabled: true,
+      slides: config.slides.map((s) => ({ ...s, enabled: true, published: true })),
+    };
+    return resolveStorefrontHeroSlides(draftAware, resolvePreviewUrl);
+  }, [config, includeDrafts, resolvePreviewUrl]);
+
+  const [active, setActive] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const safeIndex = slides.length > 0 ? active % slides.length : 0;
+
+  useEffect(() => {
+    if (!playing || slides.length <= 1) return;
+    const timer = setInterval(() => {
+      setActive((i) => (i + 1) % slides.length);
+    }, Math.max(3, config.autoplaySeconds) * 1000);
+    return () => clearInterval(timer);
+  }, [playing, slides.length, config.autoplaySeconds]);
+
+  if (slides.length === 0) {
     return (
-      <div className="rounded-xl border border-gold/30 bg-ivory px-6 py-10 text-center font-sans text-sm text-umber">
-        Hero section is currently disabled and will not be shown on the storefront homepage.
+      <div className="rounded-xl border border-gold/35 bg-cream/60 px-6 py-10 text-center font-sans text-sm text-umber">
+        Hero Slider is disabled and hidden on the homepage.
       </div>
     );
   }
 
-  const { desktop, mobile } = resolveHeroMedia(config, resolvePreviewUrl);
-  const slot = viewport === "mobile" ? mobile : desktop;
-  const centered = config.contentAlignment === "center";
-  const mediaLeft = config.textPlacement === "media-left";
-  const isDesktop = viewport === "desktop";
-  const overlayClass = heroOverlayClass(config.overlayStrength);
-  const focalClass = heroFocalPointClass(config.focalPoint, isDesktop);
-  const hasLine2 = config.headingLine2.trim().length > 0;
-  const hasSecondary = Boolean(config.secondaryCtaLabel?.trim() && config.secondaryCtaHref?.trim());
+  const isFallbackOnly = slides.length === 1 && slides[0]?.isFallback;
+  const isMobile = viewport === "mobile";
 
   return (
-    <div
-      className={
-        isDesktop
-          ? "hero-backdrop relative isolate overflow-hidden rounded-xl border border-gold/35 shadow-sm min-h-[380px]"
-          : "hero-backdrop relative isolate mx-auto max-w-[390px] overflow-hidden rounded-xl border border-gold/35 shadow-sm"
-      }
-    >
-      <Mandala className="pointer-events-none absolute -left-[75px] -top-[50px] -z-10 size-[190px] text-gold opacity-25" />
-      {isDesktop && (
-        <HeritageLandscape
-          className={`pointer-events-none absolute bottom-0 -z-10 h-auto w-[52%] text-sepia opacity-75 ${
-            mediaLeft ? "right-0 -scale-x-100" : "left-0"
-          }`}
-        />
+    <div className="space-y-2">
+      {!includeDrafts && isFallbackOnly && (
+        <p className="rounded-lg border border-gold/40 bg-gold-pale/60 px-3 py-2 font-sans text-xs text-ink">
+          No published &amp; enabled slides yet — storefront displays the built-in fallback banner image until you publish a slide.
+        </p>
       )}
-
-      <div className={isDesktop ? "relative px-8 pb-16 pt-8" : "relative px-5 pt-6"}>
-        <div
-          className={[
-            "relative z-10",
-            isDesktop ? "w-[54%]" : "w-full",
-            isDesktop && mediaLeft ? "ml-auto" : "",
-            centered ? "text-center" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        >
-          {config.eyebrow.trim().length > 0 && (
-            <p
-              className={`inline-flex items-center gap-2 rounded-full border border-gold/80 bg-gold-pale/85 px-3.5 py-1 font-display text-sm font-semibold text-ink ${
-                centered ? "mx-auto" : ""
-              }`}
-            >
-              <LeafSprig className="h-3 w-4 text-gold-deep" />
-              {config.eyebrow}
-              <LeafSprig className="h-3 w-4 text-gold-deep" />
-            </p>
-          )}
-
-          <h3 className="mt-4 font-display text-[2rem] font-bold leading-[1.02] tracking-[-0.012em] text-burgundy">
-            {hasLine2 ? (
-              <>
-                <span className="block">{config.headingLine1 || "Hero Title"}</span>
-                <span className="relative inline-block pb-[0.18em]">
-                  {config.headingLine2}
-                  <CurvedUnderline className="absolute bottom-[-0.04em] left-[34%] h-[0.26em] w-[70%] text-gold" />
-                </span>
-              </>
-            ) : (
-              <span className="relative inline-block pb-[0.18em]">
-                {config.headingLine1 || "Hero Title"}
-                <CurvedUnderline className="absolute bottom-[-0.04em] left-[34%] h-[0.26em] w-[70%] text-gold" />
-              </span>
-            )}
-          </h3>
-
-          {config.description.trim().length > 0 && (
-            <p className={`mt-3 max-w-md font-display text-base leading-snug text-ink/90 ${centered ? "mx-auto" : ""}`}>
-              {config.description}
-            </p>
-          )}
-
-          <div className={`mt-5 flex flex-wrap gap-2.5 ${centered ? "justify-center" : ""}`}>
-            <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-burgundy px-5 font-display text-sm font-semibold text-ivory shadow-soft">
-              {config.primaryCtaLabel || "Explore"}
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </span>
-            {hasSecondary && (
-              <span className="inline-flex h-10 items-center rounded-xl border border-burgundy/35 bg-ivory/90 px-4 font-display text-sm font-semibold text-burgundy">
-                {config.secondaryCtaLabel}
-              </span>
-            )}
-          </div>
-
-          {!isDesktop && (
-            <div className="relative mt-4 h-16">
-              <HeritageLandscape className="absolute -left-3 bottom-0 h-full w-[calc(100%+1.5rem)] text-sepia opacity-55" />
-              <LocationBadge className={`absolute bottom-1 scale-90 ${centered ? "left-1/2 -translate-x-1/2" : "left-0 origin-left"}`} />
-            </div>
-          )}
-        </div>
-      </div>
 
       <div
         className={
-          isDesktop
-            ? `absolute inset-y-0 w-[54%] ${
-                mediaLeft
-                  ? "left-0 [mask-image:linear-gradient(to_left,transparent_0%,rgb(0_0_0/0.55)_12%,#000_26%)]"
-                  : "right-0 [mask-image:linear-gradient(to_right,transparent_0%,rgb(0_0_0/0.55)_12%,#000_26%)]"
-              }`
-            : "relative -mt-4 aspect-[5/4] w-full [mask-image:linear-gradient(to_bottom,transparent_0%,#000_20%)]"
+          isMobile
+            ? "relative mx-auto aspect-[4/3] w-full max-w-[390px] overflow-hidden rounded-xl border border-gold/40 bg-cream shadow-sm"
+            : "relative aspect-[16/9] max-h-[420px] w-full overflow-hidden rounded-xl border border-gold/40 bg-cream shadow-sm"
         }
       >
-        {slot.type === "video" ? (
-          <video
-            key={slot.src}
-            src={slot.src}
-            poster={slot.posterSrc}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className={`size-full object-cover ${focalClass}`}
-          />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- preview handles both static fallback and signed S3 URLs
-          <img src={slot.src} alt={slot.alt} className={`size-full object-cover ${focalClass}`} />
-        )}
-        {overlayClass && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${overlayClass}`} />}
-      </div>
-
-      {isDesktop && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-8 pb-5">
-          <div className={`flex ${mediaLeft ? "justify-end" : "justify-start"}`}>
-            <LocationBadge className="scale-90 origin-bottom-left" />
+        {config.transitionStyle === "slide" ? (
+          <div
+            className="flex h-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+          >
+            {slides.map((slide, i) => {
+              const src = isMobile ? slide.mobileSrc : slide.desktopSrc;
+              return (
+                <div key={`${slide.id}-${i}`} className="relative h-full w-full shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- admin live preview uses signed S3 URL or built-in asset */}
+                  <img src={src} alt={slide.alt} className="size-full object-cover object-center" />
+                </div>
+              );
+            })}
           </div>
+        ) : (
+          slides.map((slide, i) => {
+            const src = isMobile ? slide.mobileSrc : slide.desktopSrc;
+            const current = i === safeIndex;
+            return (
+              <div
+                key={`${slide.id}-${i}`}
+                className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                  current ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- admin live preview uses signed S3 URL or built-in asset */}
+                <img src={src} alt={slide.alt} className="size-full object-cover object-center" />
+              </div>
+            );
+          })
+        )}
+
+        {slides.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActive((safeIndex - 1 + slides.length) % slides.length)}
+              aria-label="Preview previous slide"
+              className="absolute left-3 top-1/2 z-20 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-gold/60 bg-ivory/90 text-burgundy shadow-sm hover:bg-burgundy hover:text-ivory"
+            >
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActive((safeIndex + 1) % slides.length)}
+              aria-label="Preview next slide"
+              className="absolute right-3 top-1/2 z-20 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-gold/60 bg-ivory/90 text-burgundy shadow-sm hover:bg-burgundy hover:text-ivory"
+            >
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gold/40 bg-ink/40 px-2.5 py-1 backdrop-blur-sm">
+              {slides.map((slide, i) => (
+                <button
+                  key={`${slide.id}-dot-${i}`}
+                  type="button"
+                  onClick={() => setActive(i)}
+                  aria-label={`Preview slide ${i + 1}`}
+                  className={`h-2 rounded-full transition-all ${i === safeIndex ? "w-5 bg-gold" : "w-2 bg-ivory/75 hover:bg-ivory"}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+          {slides.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setPlaying((p) => !p)}
+              aria-label={playing ? "Pause preview autoplay" : "Play preview autoplay"}
+              className="grid size-8 place-items-center rounded-full border border-gold/50 bg-ivory/90 text-burgundy shadow-sm"
+            >
+              {playing ? <Pause aria-hidden="true" className="size-3.5" /> : <Play aria-hidden="true" className="size-3.5" />}
+            </button>
+          )}
+          <span className="rounded-full border border-gold/50 bg-ivory/90 px-2.5 py-0.5 font-sans text-[0.7rem] font-semibold text-burgundy">
+            {safeIndex + 1} / {slides.length}
+          </span>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -173,75 +187,138 @@ export function HeroForm({
   initial,
   etag,
   library,
-  previews: initialPreviews,
+  previews,
 }: {
-  action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
-  initial: HeroConfig;
+  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  initial: HeroSliderConfig;
   etag: string | null;
   library: LibraryImage[];
   previews: Record<string, string>;
 }) {
   const [state, formAction, pending] = useActionState(action, initialActionState);
-  const [hero, setHero] = useState<HeroConfig>(initial);
-  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
-  const [previews, setPreviews] = useState<Record<string, string>>(initialPreviews);
+  const [slider, setSlider] = useState<HeroSliderConfig>(initial);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>(() => {
+    const seeded: Record<string, string> = { ...previews };
+    for (const item of library) {
+      if (!seeded[item.key]) seeded[item.key] = item.url;
+    }
+    return seeded;
+  });
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [includeDrafts, setIncludeDrafts] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
-  const isDirty = JSON.stringify(hero) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(slider) !== JSON.stringify(initial);
+  const publishedLiveCount = slider.slides.filter((s) => s.published && s.enabled).length;
+  const errorEntries = Object.entries(state.errors ?? {});
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
-
+  const resolvePreviewUrl = (key?: string) => (key ? previewUrls[key] : undefined);
   const registerPreviewUrl = (key: string, url: string) => {
-    setPreviews((p) => ({ ...p, [key]: url }));
+    setPreviewUrls((prev) => ({ ...prev, [key]: url }));
   };
 
-  const resolvePreviewUrl = (key?: string) => {
-    if (!key) return undefined;
-    return previews[key] ?? library.find((item) => item.key === key)?.url;
+  const updateSlide = (index: number, patch: Partial<HeroSlide>) => {
+    setSlider((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+    }));
   };
 
-  const set = <K extends keyof HeroConfig>(field: K, value: HeroConfig[K]) => {
-    setHero((h) => ({ ...h, [field]: value }));
+  const addSlide = () => {
+    if (slider.slides.length >= 12) return;
+    setSlider((prev) => ({
+      ...prev,
+      slides: [
+        ...prev.slides,
+        {
+          id: makeSlideId(),
+          desktopImageKey: undefined,
+          mobileImageKey: undefined,
+          enabled: true,
+          published: false,
+          displayOrder: prev.slides.length,
+        },
+      ],
+    }));
+  };
+
+  const confirmDeleteSlide = (index: number) => {
+    setPendingDeleteIndex(index);
+    deleteDialogRef.current?.showModal();
+  };
+
+  const executeDeleteSlide = () => {
+    if (pendingDeleteIndex === null) return;
+    setSlider((prev) => ({
+      ...prev,
+      slides: prev.slides
+        .filter((_, i) => i !== pendingDeleteIndex)
+        .map((s, i) => ({ ...s, displayOrder: i })),
+    }));
+    setPendingDeleteIndex(null);
+    deleteDialogRef.current?.close();
+  };
+
+  const submit = (overrideSlides?: HeroSlide[]) => {
+    const nextConfig: HeroSliderConfig = {
+      ...slider,
+      slides: (overrideSlides ?? slider.slides).map((s, idx) => ({ ...s, displayOrder: idx })),
+    };
+    const fd = new FormData();
+    fd.set("payload", JSON.stringify({ etag, data: nextConfig }));
+    startTransition(() => formAction(fd));
   };
 
   return (
-    <form
-      noValidate
-      aria-busy={pending || undefined}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const fd = new FormData();
-        fd.set("payload", JSON.stringify({ etag, data: hero }));
-        startTransition(() => formAction(fd));
-      }}
-      className="max-w-5xl space-y-5"
-    >
+    <div className="max-w-5xl space-y-5">
       <FormMessage state={state} />
 
+      {/* Complete Slider Live Preview */}
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Live preview</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Complete Slider Preview</h2>
+              <Badge tone={publishedLiveCount > 0 ? "good" : "warn"}>
+                {publishedLiveCount} live · {slider.slides.length} total
+              </Badge>
+              {dirty && <Badge tone="warn">Unsaved changes</Badge>}
+            </div>
             <p className="font-sans text-xs text-umber">
-              Preview desktop and mobile layouts (including custom mobile media or desktop fallback) before saving.
+              Image-only showcase. Test published output or preview all slides including drafts before publishing.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {isDirty && <Badge tone="warn">Unsaved changes</Badge>}
-            <div className="inline-flex rounded-xl border border-gold/45 bg-cream/60 p-1" role="group" aria-label="Preview device">
+            <div className="inline-flex rounded-xl border border-gold/40 bg-ivory p-0.5">
               <button
                 type="button"
-                onClick={() => setPreviewViewport("desktop")}
-                aria-pressed={previewViewport === "desktop"}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-sans text-xs font-semibold ${
-                  previewViewport === "desktop" ? "bg-burgundy text-ivory" : "text-ink hover:bg-gold-pale"
+                onClick={() => setIncludeDrafts(false)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-sans text-xs font-semibold ${
+                  !includeDrafts ? "bg-burgundy text-ivory" : "text-umber hover:text-burgundy"
+                }`}
+              >
+                <Globe aria-hidden="true" className="size-3.5" />
+                Live only
+              </button>
+              <button
+                type="button"
+                onClick={() => setIncludeDrafts(true)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-sans text-xs font-semibold ${
+                  includeDrafts ? "bg-burgundy text-ivory" : "text-umber hover:text-burgundy"
+                }`}
+              >
+                <Eye aria-hidden="true" className="size-3.5" />
+                Incl. drafts
+              </button>
+            </div>
+            <div className="inline-flex rounded-xl border border-gold/40 bg-ivory p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewport("desktop")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-sans text-xs font-semibold ${
+                  viewport === "desktop" ? "bg-burgundy text-ivory" : "text-umber hover:text-burgundy"
                 }`}
               >
                 <Monitor aria-hidden="true" className="size-3.5" />
@@ -249,10 +326,9 @@ export function HeroForm({
               </button>
               <button
                 type="button"
-                onClick={() => setPreviewViewport("mobile")}
-                aria-pressed={previewViewport === "mobile"}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-sans text-xs font-semibold ${
-                  previewViewport === "mobile" ? "bg-burgundy text-ivory" : "text-ink hover:bg-gold-pale"
+                onClick={() => setViewport("mobile")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-sans text-xs font-semibold ${
+                  viewport === "mobile" ? "bg-burgundy text-ivory" : "text-umber hover:text-burgundy"
                 }`}
               >
                 <Smartphone aria-hidden="true" className="size-3.5" />
@@ -262,470 +338,341 @@ export function HeroForm({
           </div>
         </div>
 
-        <div className="rounded-xl border border-gold/25 bg-cream/40 p-3 sm:p-4">
-          <HeroPreview config={hero} viewport={previewViewport} resolvePreviewUrl={resolvePreviewUrl} />
-        </div>
+        <SliderPreview
+          config={slider}
+          viewport={viewport}
+          includeDrafts={includeDrafts}
+          resolvePreviewUrl={resolvePreviewUrl}
+        />
       </Card>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Hero content &amp; CTAs</h2>
-            <p className="font-sans text-xs text-umber">
-              Edit the headline, subtitle badge, description and call-to-action buttons.
-            </p>
-          </div>
-          <Toggle
-            label="Enable hero section"
-            checked={hero.enabled}
-            onChange={(v) => set("enabled", v)}
-          />
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="hero-eyebrow" className={labelClass}>
-              Subtitle / eyebrow badge
-            </label>
-            <input
-              id="hero-eyebrow"
-              value={hero.eyebrow}
-              maxLength={80}
-              onChange={(e) => set("eyebrow", e.target.value)}
-              placeholder="e.g. Premium Dry Fruits & Nuts"
-              className={inputClass}
-            />
-            <FieldError state={state} name="eyebrow" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-line1" className={labelClass}>
-              Hero title — line 1 *
-            </label>
-            <input
-              id="hero-line1"
-              value={hero.headingLine1}
-              maxLength={100}
-              onChange={(e) => set("headingLine1", e.target.value)}
-              className={inputClass}
-            />
-            <FieldError state={state} name="headingLine1" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-line2" className={labelClass}>
-              Hero title — line 2 (gold-underlined, optional)
-            </label>
-            <input
-              id="hero-line2"
-              value={hero.headingLine2}
-              maxLength={100}
-              onChange={(e) => set("headingLine2", e.target.value)}
-              placeholder="e.g. from Rayalaseema"
-              className={inputClass}
-            />
-            <FieldError state={state} name="headingLine2" />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label htmlFor="hero-description" className={labelClass}>
-              Description
-            </label>
-            <textarea
-              id="hero-description"
-              rows={3}
-              maxLength={500}
-              value={hero.description}
-              onChange={(e) => set("description", e.target.value)}
-              className={`${inputClass} h-auto py-2.5`}
-            />
-            <FieldError state={state} name="description" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-cta-label" className={labelClass}>
-              Primary CTA label *
-            </label>
-            <input
-              id="hero-cta-label"
-              value={hero.primaryCtaLabel}
-              maxLength={50}
-              onChange={(e) => set("primaryCtaLabel", e.target.value)}
-              className={inputClass}
-            />
-            <FieldError state={state} name="primaryCtaLabel" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-cta-href" className={labelClass}>
-              Primary CTA destination *
-            </label>
-            <input
-              id="hero-cta-href"
-              value={hero.primaryCtaHref}
-              maxLength={240}
-              placeholder="/shop"
-              onChange={(e) => set("primaryCtaHref", e.target.value)}
-              className={inputClass}
-            />
-            <FieldError state={state} name="primaryCtaHref" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-sec-label" className={labelClass}>
-              Secondary CTA label (optional)
-            </label>
-            <input
-              id="hero-sec-label"
-              value={hero.secondaryCtaLabel ?? ""}
-              maxLength={50}
-              placeholder="e.g. View Combos"
-              onChange={(e) => set("secondaryCtaLabel", e.target.value || undefined)}
-              className={inputClass}
-            />
-            <FieldError state={state} name="secondaryCtaLabel" />
-          </div>
-
-          <div>
-            <label htmlFor="hero-sec-href" className={labelClass}>
-              Secondary CTA destination (optional)
-            </label>
-            <input
-              id="hero-sec-href"
-              value={hero.secondaryCtaHref ?? ""}
-              maxLength={240}
-              placeholder="/categories/combos"
-              onChange={(e) => set("secondaryCtaHref", e.target.value || undefined)}
-              className={inputClass}
-            />
-            <FieldError state={state} name="secondaryCtaHref" />
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <h2 className="mb-1 font-display text-[1.3rem] font-bold text-burgundy">Desktop media</h2>
-        <p className="mb-4 font-sans text-xs text-umber">
-          Choose an image or looping video stored privately in S3. Leaving image empty uses the default brand hero photograph.
-        </p>
-
-        <div className="space-y-4">
-          <div>
-            <span className={labelClass}>Desktop media type</span>
-            <div className="flex flex-wrap gap-2">
-              {(["image", "video"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={hero.desktopMediaType === mode}
-                  onClick={() => set("desktopMediaType", mode)}
-                  className={`inline-flex h-10 items-center rounded-xl border px-4 font-sans text-sm font-semibold ${
-                    hero.desktopMediaType === mode
-                      ? "border-burgundy bg-burgundy text-ivory"
-                      : "border-gold/50 bg-ivory text-ink hover:bg-gold-pale"
-                  }`}
-                >
-                  {mode === "image" ? "Image" : "Video (MP4 / WebM)"}
-                </button>
-              ))}
+      <form
+        noValidate
+        aria-busy={pending || undefined}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        className="space-y-5"
+      >
+        {/* Slider Behavior Settings */}
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-[220px]">
+              <h2 className="font-display text-[1.25rem] font-bold text-burgundy">Slider Behavior</h2>
+              <p className="font-sans text-xs text-umber">Configure autoplay interval and transition style. Default interval is 5 seconds.</p>
             </div>
-          </div>
-
-          {hero.desktopMediaType === "image" ? (
-            <>
-              <ImagePicker
-                label="Desktop hero image"
-                folder="homepage"
-                mediaKind="image"
-                confirmRemove
-                value={hero.desktopImageKey ? [hero.desktopImageKey] : []}
-                onChange={(k) => set("desktopImageKey", k[0])}
-                onPreviewUrl={registerPreviewUrl}
-                previews={previews}
-                library={library}
-                max={1}
-                helpText="JPEG, PNG, WebP, AVIF or GIF. Leave empty to use the built-in default hero image."
-              />
-              <FieldError state={state} name="desktopImageKey" />
-            </>
-          ) : (
-            <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-4">
               <div>
-                <ImagePicker
-                  label="Desktop hero video"
-                  folder="homepage"
-                  mediaKind="video"
-                  confirmRemove
-                  value={hero.desktopVideoKey ? [hero.desktopVideoKey] : []}
-                  onChange={(k) => set("desktopVideoKey", k[0])}
-                  onPreviewUrl={registerPreviewUrl}
-                  previews={previews}
-                  library={library}
-                  max={1}
-                  helpText="MP4 or WebM (max 25 MB). Muted looping playback on desktop."
-                />
-                <FieldError state={state} name="desktopVideoKey" />
-              </div>
-
-              <div>
-                <ImagePicker
-                  label="Desktop video poster image (optional)"
-                  folder="homepage"
-                  mediaKind="image"
-                  confirmRemove
-                  value={hero.desktopPosterKey ? [hero.desktopPosterKey] : []}
-                  onChange={(k) => set("desktopPosterKey", k[0])}
-                  onPreviewUrl={registerPreviewUrl}
-                  previews={previews}
-                  library={library}
-                  max={1}
-                  helpText="Shown before the video begins playing."
-                />
-                <FieldError state={state} name="desktopPosterKey" />
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="hero-desktop-alt" className={labelClass}>
-              Media description (alt text)
-            </label>
-            <input
-              id="hero-desktop-alt"
-              value={hero.desktopImageAlt ?? ""}
-              maxLength={220}
-              onChange={(e) => set("desktopImageAlt", e.target.value || undefined)}
-              placeholder="Describe the hero photograph or video for accessibility"
-              className={inputClass}
-            />
-            <FieldError state={state} name="desktopImageAlt" />
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <h2 className="mb-1 font-display text-[1.3rem] font-bold text-burgundy">Mobile media</h2>
-        <p className="mb-4 font-sans text-xs text-umber">
-          Use the desktop media on mobile screens or upload a dedicated vertical/cropped asset for smaller screens.
-        </p>
-
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["fallback", "Fallback to desktop media"],
-                ["custom", "Use custom mobile media"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={hero.mobileMode === mode}
-                onClick={() => set("mobileMode", mode)}
-                className={`inline-flex h-10 items-center rounded-xl border px-4 font-sans text-sm font-semibold ${
-                  hero.mobileMode === mode
-                    ? "border-burgundy bg-burgundy text-ivory"
-                    : "border-gold/50 bg-ivory text-ink hover:bg-gold-pale"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {hero.mobileMode === "custom" && (
-            <div className="space-y-4 border-t border-gold/20 pt-4">
-              <div>
-                <span className={labelClass}>Mobile media type</span>
-                <div className="flex flex-wrap gap-2">
-                  {(["image", "video"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={hero.mobileMediaType === mode}
-                      onClick={() => set("mobileMediaType", mode)}
-                      className={`inline-flex h-10 items-center rounded-xl border px-4 font-sans text-sm font-semibold ${
-                        hero.mobileMediaType === mode
-                          ? "border-burgundy bg-burgundy text-ivory"
-                          : "border-gold/50 bg-ivory text-ink hover:bg-gold-pale"
-                      }`}
-                    >
-                      {mode === "image" ? "Image" : "Video (MP4 / WebM)"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {hero.mobileMediaType === "image" ? (
-                <div>
-                  <ImagePicker
-                    label="Mobile hero image"
-                    folder="homepage"
-                    mediaKind="image"
-                    confirmRemove
-                    value={hero.mobileImageKey ? [hero.mobileImageKey] : []}
-                    onChange={(k) => set("mobileImageKey", k[0])}
-                    onPreviewUrl={registerPreviewUrl}
-                    previews={previews}
-                    library={library}
-                    max={1}
-                    helpText="Recommended 5:4 or 4:3 crop for mobile screens. Falls back to desktop media if empty."
-                  />
-                  <FieldError state={state} name="mobileImageKey" />
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <ImagePicker
-                      label="Mobile hero video"
-                      folder="homepage"
-                      mediaKind="video"
-                      confirmRemove
-                      value={hero.mobileVideoKey ? [hero.mobileVideoKey] : []}
-                      onChange={(k) => set("mobileVideoKey", k[0])}
-                      onPreviewUrl={registerPreviewUrl}
-                      previews={previews}
-                      library={library}
-                      max={1}
-                      helpText="MP4 or WebM (max 25 MB)."
-                    />
-                    <FieldError state={state} name="mobileVideoKey" />
-                  </div>
-                  <div>
-                    <ImagePicker
-                      label="Mobile video poster image (optional)"
-                      folder="homepage"
-                      mediaKind="image"
-                      confirmRemove
-                      value={hero.mobilePosterKey ? [hero.mobilePosterKey] : []}
-                      onChange={(k) => set("mobilePosterKey", k[0])}
-                      onPreviewUrl={registerPreviewUrl}
-                      previews={previews}
-                      library={library}
-                      max={1}
-                    />
-                    <FieldError state={state} name="mobilePosterKey" />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="hero-mobile-alt" className={labelClass}>
-                  Mobile media alt text (optional)
+                <label htmlFor="autoplaySeconds" className={labelClass}>
+                  Autoplay (sec)
                 </label>
                 <input
-                  id="hero-mobile-alt"
-                  value={hero.mobileImageAlt ?? ""}
-                  maxLength={220}
-                  onChange={(e) => set("mobileImageAlt", e.target.value || undefined)}
-                  placeholder="Defaults to desktop media description if left blank"
-                  className={inputClass}
+                  id="autoplaySeconds"
+                  type="number"
+                  min={3}
+                  max={15}
+                  value={slider.autoplaySeconds}
+                  onChange={(e) =>
+                    setSlider((prev) => ({
+                      ...prev,
+                      autoplaySeconds: Math.min(15, Math.max(3, Number(e.target.value) || 5)),
+                    }))
+                  }
+                  className={`${inputClass} w-28`}
+                />
+              </div>
+              <div>
+                <label htmlFor="transitionStyle" className={labelClass}>
+                  Transition
+                </label>
+                <select
+                  id="transitionStyle"
+                  value={slider.transitionStyle}
+                  onChange={(e) =>
+                    setSlider((prev) => ({
+                      ...prev,
+                      transitionStyle: e.target.value === "slide" ? "slide" : "fade",
+                    }))
+                  }
+                  className={`${inputClass} w-44`}
+                >
+                  <option value="fade">Smooth fade</option>
+                  <option value="slide">Horizontal slide</option>
+                </select>
+              </div>
+              <div className="pt-4">
+                <Toggle
+                  label="Hero section active"
+                  checked={slider.enabled}
+                  onChange={(v) => setSlider((prev) => ({ ...prev, enabled: v }))}
                 />
               </div>
             </div>
+          </div>
+        </Card>
+
+        {/* Slides List */}
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-[1.35rem] font-bold text-burgundy">Hero Slides ({slider.slides.length}/12)</h2>
+              <p className="font-sans text-xs text-umber">
+                Drag cards or use arrows to reorder. Only <strong>Published &amp; Enabled</strong> slides appear on the homepage.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addSlide}
+              disabled={slider.slides.length >= 12}
+              className={secondaryButton}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add slide
+            </button>
+          </div>
+
+          {slider.slides.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gold/50 bg-cream/40 px-6 py-10 text-center">
+              <p className="font-display text-lg font-semibold text-burgundy">No custom hero slides yet</p>
+              <p className="mt-1 font-sans text-sm text-umber">
+                Click &ldquo;Add slide&rdquo; to upload desktop and mobile banner images. Until a slide is published, the storefront uses the built-in hero photo.
+              </p>
+              <button type="button" onClick={addSlide} className={`${secondaryButton} mt-4`}>
+                <Plus aria-hidden="true" className="size-4" />
+                Add first slide
+              </button>
+            </div>
+          ) : (
+            <ol className="space-y-4">
+              {slider.slides.map((slide, index) => {
+                const deskSrc = resolvePreviewUrl(slide.desktopImageKey);
+                const mobSrc = resolvePreviewUrl(slide.mobileImageKey) ?? deskSrc;
+                const live = slide.published && slide.enabled;
+
+                return (
+                  <li
+                    key={slide.id}
+                    draggable
+                    onDragStart={() => setDragIndex(index)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (dragIndex !== null && dragIndex !== index) {
+                        setSlider((prev) => ({ ...prev, slides: moveItem(prev.slides, dragIndex, index) }));
+                      }
+                      setDragIndex(null);
+                    }}
+                    onDragEnd={() => setDragIndex(null)}
+                    className={`rounded-2xl border bg-ivory p-4 transition-colors ${
+                      dragIndex === index ? "border-burgundy bg-gold-pale/40" : "border-gold/35"
+                    }`}
+                  >
+                    {/* Slide toolbar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/25 pb-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          title="Drag to reorder"
+                          className="grid size-8 cursor-grab place-items-center rounded-lg text-umber hover:bg-gold-pale"
+                        >
+                          <GripVertical className="size-4" />
+                        </span>
+                        <span className="font-display text-lg font-bold text-burgundy">Slide #{index + 1}</span>
+                        {live ? (
+                          <Badge tone="good">Published · Live</Badge>
+                        ) : slide.published && !slide.enabled ? (
+                          <Badge tone="warn">Published · Disabled</Badge>
+                        ) : (
+                          <Badge>Unpublished Draft</Badge>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSlider((prev) => ({ ...prev, slides: moveItem(prev.slides, index, index - 1) }))
+                          }
+                          disabled={index === 0}
+                          aria-label={`Move slide ${index + 1} up`}
+                          className="grid size-9 place-items-center rounded-lg border border-gold/35 text-umber hover:bg-gold-pale disabled:opacity-30"
+                        >
+                          <ArrowUp aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSlider((prev) => ({ ...prev, slides: moveItem(prev.slides, index, index + 1) }))
+                          }
+                          disabled={index === slider.slides.length - 1}
+                          aria-label={`Move slide ${index + 1} down`}
+                          className="grid size-9 place-items-center rounded-lg border border-gold/35 text-umber hover:bg-gold-pale disabled:opacity-30"
+                        >
+                          <ArrowDown aria-hidden="true" className="size-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => updateSlide(index, { published: !slide.published })}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 font-sans text-xs font-semibold transition-colors ${
+                            slide.published
+                              ? "border-burgundy/40 bg-ivory text-burgundy hover:bg-gold-pale"
+                              : "border-[#2f7a3d]/40 bg-[#e6f4ea] text-[#2f7a3d] hover:bg-[#d5ebd9]"
+                          }`}
+                        >
+                          {slide.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Globe aria-hidden="true" className="size-3.5" />}
+                          {slide.published ? "Unpublish" : "Publish"}
+                        </button>
+
+                        <Toggle
+                          label="Enabled"
+                          checked={slide.enabled}
+                          onChange={(v) => updateSlide(index, { enabled: v })}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => confirmDeleteSlide(index)}
+                          aria-label={`Delete slide ${index + 1}`}
+                          className="grid size-9 place-items-center rounded-xl text-burgundy hover:bg-[#fde8e6]"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Desktop + Mobile image pickers */}
+                    <div className="mt-4 grid gap-5 lg:grid-cols-2">
+                      <div className="rounded-xl border border-gold/25 bg-cream/35 p-3.5">
+                        <ImagePicker
+                          label={`Slide ${index + 1} desktop image *`}
+                          folder="homepage"
+                          mediaKind="image"
+                          max={1}
+                          confirmRemove
+                          value={slide.desktopImageKey ? [slide.desktopImageKey] : []}
+                          onChange={(keys) => updateSlide(index, { desktopImageKey: keys[0] })}
+                          onPreviewUrl={registerPreviewUrl}
+                          previews={previewUrls}
+                          library={library}
+                          helpText="Recommended: 1920 × 860+ px widescreen landscape (JPEG, PNG, WebP, AVIF)."
+                        />
+                        <FieldError state={state} name={`slides.${index}.desktopImageKey`} />
+                      </div>
+
+                      <div className="rounded-xl border border-gold/25 bg-cream/35 p-3.5">
+                        <ImagePicker
+                          label={`Slide ${index + 1} mobile image (optional)`}
+                          folder="homepage"
+                          mediaKind="image"
+                          max={1}
+                          confirmRemove
+                          value={slide.mobileImageKey ? [slide.mobileImageKey] : []}
+                          onChange={(keys) => updateSlide(index, { mobileImageKey: keys[0] })}
+                          onPreviewUrl={registerPreviewUrl}
+                          previews={previewUrls}
+                          library={library}
+                          helpText="Optional: 800 × 600+ px (4:3). Falls back to desktop image on mobile if omitted."
+                        />
+                        <FieldError state={state} name={`slides.${index}.mobileImageKey`} />
+                      </div>
+                    </div>
+
+                    {/* Side-by-side slide thumbnails */}
+                    <div className="mt-3 grid gap-3 sm:grid-cols-[1.6fr_1fr]">
+                      <div className="rounded-xl border border-gold/20 bg-cream/25 p-2.5">
+                        <p className="mb-1.5 flex items-center gap-1.5 font-sans text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-umber">
+                          <Monitor aria-hidden="true" className="size-3.5" />
+                          Desktop preview
+                        </p>
+                        <div className="aspect-[16/9] overflow-hidden rounded-lg border border-gold/30 bg-ivory">
+                          {deskSrc ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={deskSrc} alt={`Slide ${index + 1} desktop`} className="size-full object-cover object-center" />
+                          ) : (
+                            <span className="grid size-full place-items-center font-sans text-xs text-umber">
+                              Select a desktop image above
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-gold/20 bg-cream/25 p-2.5">
+                        <p className="mb-1.5 flex items-center gap-1.5 font-sans text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-umber">
+                          <Smartphone aria-hidden="true" className="size-3.5" />
+                          Mobile preview {!slide.mobileImageKey && deskSrc ? "(uses desktop)" : ""}
+                        </p>
+                        <div className="mx-auto aspect-[4/3] max-w-[220px] overflow-hidden rounded-lg border border-gold/30 bg-ivory">
+                          {mobSrc ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={mobSrc} alt={`Slide ${index + 1} mobile`} className="size-full object-cover object-center" />
+                          ) : (
+                            <span className="grid size-full place-items-center font-sans text-xs text-umber">
+                              No image selected
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           )}
-        </div>
-      </Card>
+        </Card>
 
-      <Card>
-        <h2 className="mb-1 font-display text-[1.3rem] font-bold text-burgundy">Display &amp; layout controls</h2>
-        <p className="mb-4 font-sans text-xs text-umber">
-          Fine-tune media framing, alignment, and overlay strength while keeping the S.G.S King heritage aesthetic.
-        </p>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label htmlFor="hero-focal" className={labelClass}>
-              Media focal point
-            </label>
-            <select
-              id="hero-focal"
-              value={hero.focalPoint}
-              onChange={(e) => set("focalPoint", e.target.value as HeroConfig["focalPoint"])}
-              className={inputClass}
-            >
-              <option value="default">Brand default</option>
-              <option value="center">Center</option>
-              <option value="top">Top</option>
-              <option value="bottom">Bottom</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-            </select>
+        {errorEntries.length > 0 && (
+          <div role="alert" className="rounded-xl bg-[#fde8e6] p-3 font-sans text-xs text-burgundy">
+            <p className="font-semibold">Please fix {errorEntries.length} validation issue(s):</p>
+            <ul className="mt-1 list-disc pl-4">
+              {errorEntries.map(([field, msg]) => (
+                <li key={field}>
+                  {field}: {msg}
+                </li>
+              ))}
+            </ul>
           </div>
+        )}
 
-          <div>
-            <label htmlFor="hero-align" className={labelClass}>
-              Content alignment
-            </label>
-            <select
-              id="hero-align"
-              value={hero.contentAlignment}
-              onChange={(e) => set("contentAlignment", e.target.value as HeroConfig["contentAlignment"])}
-              className={inputClass}
-            >
-              <option value="left">Left aligned (default)</option>
-              <option value="center">Centered</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="hero-placement" className={labelClass}>
-              Desktop placement
-            </label>
-            <select
-              id="hero-placement"
-              value={hero.textPlacement}
-              onChange={(e) => set("textPlacement", e.target.value as HeroConfig["textPlacement"])}
-              className={inputClass}
-            >
-              <option value="media-right">Text left, media right</option>
-              <option value="media-left">Media left, text right</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="hero-overlay" className={labelClass}>
-              Overlay strength
-            </label>
-            <select
-              id="hero-overlay"
-              value={hero.overlayStrength}
-              onChange={(e) => set("overlayStrength", e.target.value as HeroConfig["overlayStrength"])}
-              className={inputClass}
-            >
-              <option value="none">None</option>
-              <option value="subtle">Subtle vignette (default)</option>
-              <option value="medium">Medium</option>
-              <option value="strong">Strong</option>
-            </select>
-          </div>
-        </div>
-      </Card>
-
-      {state.errors && Object.keys(state.errors).length > 0 && (
-        <ul role="alert" className="list-disc rounded-xl bg-[#fde8e6] py-3 pl-8 pr-4 font-sans text-sm text-burgundy">
-          {Object.entries(state.errors).map(([k, m]) => (
-            <li key={k}>
-              {k}: {m}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          <SubmitButton pending={pending}>Save hero section</SubmitButton>
-          {isDirty && (
-            <button type="button" onClick={() => setHero(initial)} className={secondaryButton}>
+        <div className="flex flex-wrap items-center gap-2">
+          <SubmitButton pending={pending}>Save &amp; apply Hero Slider</SubmitButton>
+          {dirty && (
+            <button type="button" onClick={() => setSlider(initial)} className={secondaryButton}>
               <RotateCcw aria-hidden="true" className="size-4" />
-              Cancel unsaved edits
+              Discard unsaved changes
             </button>
           )}
         </div>
-        <button type="button" onClick={() => setHero(DEFAULT_HERO_CONFIG)} className={secondaryButton}>
-          Restore brand defaults
-        </button>
-      </div>
-    </form>
+      </form>
+
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="confirm-slide-delete"
+        className="m-auto w-[min(92vw,420px)] rounded-2xl border border-gold/40 bg-ivory p-0 shadow-card backdrop:bg-ink/50"
+      >
+        <div className="p-6">
+          <h2 id="confirm-slide-delete" className="font-display text-[1.4rem] font-bold text-burgundy">
+            Delete Slide #{pendingDeleteIndex !== null ? pendingDeleteIndex + 1 : ""}?
+          </h2>
+          <p className="mt-2 font-sans text-sm text-ink/85">
+            This removes the slide from the slider list (uploaded S3 images remain in your Media Library). Save changes afterwards to apply on the storefront.
+          </p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPendingDeleteIndex(null);
+                deleteDialogRef.current?.close();
+              }}
+              className={secondaryButton}
+            >
+              Cancel
+            </button>
+            <button type="button" onClick={executeDeleteSlide} className={dangerButton}>
+              Delete slide
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/server/auth";
 import { load } from "@/lib/server/load";
 import { listCategories, listProducts } from "@/lib/server/repo/catalog";
 import { readDoc } from "@/lib/server/repo/documents";
-import { DEFAULT_HOMEPAGE_CONFIG, resolveHeroConfig } from "@/lib/storefront/cms";
+import { DEFAULT_HOMEPAGE_CONFIG, resolveHeroSliderConfig } from "@/lib/storefront/cms";
 
 import { saveHomepage } from "../content-actions";
 
@@ -20,12 +20,15 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const res = await load(async () => {
     const [doc, products, categories, library] = await Promise.all([readDoc("homepage"), listProducts(), listCategories(), mediaLibrary("homepage")]);
     const config = doc.data ?? DEFAULT_HOMEPAGE_CONFIG;
-    const heroConfig = resolveHeroConfig(config.hero);
-    const previews = await previewsFor([heroConfig.desktopImageKey, ...config.promoSections.map((p) => p.imageKey)]);
-    return { doc, config, heroConfig, products, categories, library, previews };
+    const sliderConfig = resolveHeroSliderConfig(config);
+    const previews = await previewsFor([
+      ...sliderConfig.slides.flatMap((s) => [s.desktopImageKey, s.mobileImageKey]),
+      ...config.promoSections.map((p) => p.imageKey),
+    ]);
+    return { doc, config, sliderConfig, products, categories, library, previews };
   });
   if (!res.ok) return <ErrorState {...res} />;
-  const { doc, config, heroConfig, products, categories, library, previews } = res.data;
+  const { doc, config, sliderConfig, products, categories, library, previews } = res.data;
   return (
     <>
       <Flash params={params} />
@@ -36,7 +39,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
       )}
       <HomepageForm
         action={saveHomepage}
-        initial={{ ...config, hero: heroConfig }}
+        initial={{ ...config, heroSlider: sliderConfig }}
         etag={doc.etag}
         products={products.map((p) => ({ id: p.productId, name: p.name }))}
         categories={categories.map((c) => ({ id: c.categoryId, name: c.name }))}

@@ -251,6 +251,34 @@ export const heroInput = z
   });
 export type HeroConfig = z.infer<typeof heroInput>;
 
+export const heroSlideInput = z
+  .object({
+    id: z.string().trim().regex(/^[a-zA-Z0-9_-]{1,40}$/, "Invalid slide id"),
+    desktopImageKey: z.preprocess((v) => (v === "" || v === null ? undefined : v), imageMediaKey.optional()),
+    mobileImageKey: z.preprocess((v) => (v === "" || v === null ? undefined : v), imageMediaKey.optional()),
+    enabled: z.boolean().default(true),
+    published: z.boolean().default(false),
+    displayOrder: z.coerce.number().int().min(0).max(999).default(0),
+  })
+  .superRefine((s, ctx) => {
+    if (!s.desktopImageKey && !s.mobileImageKey) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["desktopImageKey"],
+        message: "Upload or select at least a desktop or mobile slide image",
+      });
+    }
+  });
+export type HeroSlide = z.infer<typeof heroSlideInput>;
+
+export const heroSliderInput = z.object({
+  enabled: z.boolean().default(true),
+  autoplaySeconds: z.coerce.number().int().min(3).max(15).default(5),
+  transitionStyle: z.enum(["fade", "slide"]).default("fade"),
+  slides: z.array(heroSlideInput).max(12).default([]),
+});
+export type HeroSliderConfig = z.infer<typeof heroSliderInput>;
+
 /** Legacy hero shape supported cleanly when migrating older homepage.json documents. */
 export const legacyHeroInput = z.object({
   eyebrow: text(80).default(""),
@@ -292,7 +320,8 @@ export const promoSection = z.object({
   order: z.coerce.number().int().min(0).max(999).default(0),
 });
 export const homepageInput = z.object({
-  hero: z.union([heroInput, legacyHeroInput]),
+  hero: z.union([heroInput, legacyHeroInput]).optional(),
+  heroSlider: heroSliderInput.optional(),
   featuredProductIds: z.array(z.string().regex(/^prd_[a-z0-9]+$/)).max(24).default([]),
   collectionOrder: z.array(slug).max(30).default([]),
   promoSections: z.array(promoSection).max(12).default([]),
