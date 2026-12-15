@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CheckoutForm } from "@/components/commerce/CheckoutForm";
 import { PageHero } from "@/components/ui/PageHero";
+import { isOnlinePaymentEnabled } from "@/lib/server/env";
 
 export const metadata: Metadata = {
   title: "Checkout",
@@ -19,7 +20,7 @@ export default function CheckoutPage() {
       />
       <section aria-label="Checkout" className="heritage-paper">
         <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-          <CheckoutForm />
+          <CheckoutForm onlinePayment={isOnlinePaymentEnabled()} />
         </div>
       </section>
     </>

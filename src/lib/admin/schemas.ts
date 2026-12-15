@@ -161,15 +161,39 @@ export const paymentStatuses = ["pending", "paid", "failed", "refunded"] as cons
 export type OrderStatus = (typeof orderStatuses)[number];
 export type PaymentStatus = (typeof paymentStatuses)[number];
 
-export type OrderItem = { productId?: string; comboId?: string; name: string; variant?: string; quantity: number; unitPrice: number; lineTotal: number };
+export type OrderItem = {
+  productId?: string;
+  comboId?: string;
+  /** Storefront catalogue key (`product:slug` / `combo:slug`) and variant id, for online orders. */
+  itemKey?: string;
+  variantId?: string;
+  sku?: string;
+  name: string;
+  variant?: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
 export type OrderTimelineEntry = { at: string; status?: OrderStatus; payment?: PaymentStatus; note?: string; by?: string };
+/** Online-payment gateway details (set only by the server, never from browser input). */
+export type OrderGatewayPayment = {
+  gateway?: "razorpay";
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  /** Amount the gateway order was created for, in paise. */
+  amountPaise?: number;
+  currency?: "INR";
+  paidAt?: string;
+  /** Last gateway-reported failure, for support (no card/UPI details). */
+  failureReason?: string;
+};
 export type Order = {
   orderId: string;
   createdAt: string;
   updatedAt: string;
   version: number;
   status: OrderStatus;
-  payment: { method: "cod" | "online"; status: PaymentStatus; reference?: string };
+  payment: { method: "cod" | "online"; status: PaymentStatus; reference?: string } & OrderGatewayPayment;
   customer: { name: string; phone: string; email?: string };
   shipping: { house: string; street: string; area: string; city: string; state: string; pincode: string; landmark?: string; addressType?: string };
   items: OrderItem[];

@@ -83,6 +83,43 @@ export function getAwsDataConfig(): AwsDataConfig {
   };
 }
 
+export type RazorpayConfig = {
+  keyId: string;
+  keySecret: string;
+  /** Separate secret set on the Razorpay webhook (Dashboard → Webhooks). */
+  webhookSecret?: string;
+  /** Derived from the key prefix (rzp_live_ / rzp_test_). */
+  mode: "live" | "test" | "unknown";
+};
+
+/** Razorpay API credentials (server-only; the key secret never reaches the browser). */
+export function getRazorpayConfig(): RazorpayConfig {
+  const keyId = read("RAZORPAY_KEY_ID");
+  const keySecret = read("RAZORPAY_KEY_SECRET");
+  const missing = [!keyId && "RAZORPAY_KEY_ID", !keySecret && "RAZORPAY_KEY_SECRET"].filter(Boolean) as string[];
+  if (missing.length) throw new ConfigError(missing);
+  return {
+    keyId: keyId!,
+    keySecret: keySecret!,
+    webhookSecret: read("RAZORPAY_WEBHOOK_SECRET"),
+    mode: keyId!.startsWith("rzp_live_") ? "live" : keyId!.startsWith("rzp_test_") ? "test" : "unknown",
+  };
+}
+
+/**
+ * Online payment is offered only when explicitly switched on AND credentials
+ * exist. The switch keeps a deployment from taking real payments by accident.
+ */
+export function isOnlinePaymentEnabled(): boolean {
+  if (read("RAZORPAY_PAYMENTS_ENABLED") !== "true") return false;
+  try {
+    getRazorpayConfig();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Returns the list of missing variables without throwing (for status displays). */
 export function missingConfig(): string[] {
   const missing: string[] = [];

@@ -104,5 +104,24 @@ No Cognito admin API permissions are needed (login uses the public OAuth endpoin
 - The storefront still reads `src/content/*` and `src/lib/catalog.ts`. Switching it to read
   the DynamoDB/S3 data (and serving images publicly via CloudFront with Origin Access Control)
   is the next phase and needs a CloudFront distribution (new AWS resource → approval).
-- Storefront checkout does not create orders yet; an order-creation API (with server-side
-  price recalculation and coupon validation) is required before the Orders module receives data.
+- Cash on Delivery checkout still creates a WhatsApp/email order request and no record.
+  Online payment (Razorpay) does create orders: see "Online payments" below. Coupon
+  validation is not part of online checkout yet (no discount is applied).
+
+## 7. Online payments (Razorpay)
+
+- Endpoints: `POST /api/payments/razorpay/order` (prices the cart on the server, creates the
+  Razorpay order, stores the order as pending), `POST /api/payments/razorpay/verify`
+  (HMAC signature check + payment re-read from the Razorpay API), `GET
+  /api/payments/razorpay/status` (polling and reconciliation), `POST
+  /api/payments/razorpay/webhook` (signed events: `payment.captured`, `order.paid`,
+  `payment.authorized`, `payment.failed`).
+- Orders are written to `SGSKingOrders` using the existing key (`orderId`) and the existing
+  IAM actions (GetItem / conditional PutItem, version-locked). No schema or IAM change.
+- Unpaid online checkout attempts are stored with status `pending` and are hidden from the
+  Orders list unless you filter Payment: Pending/Failed.
+- Only items whose price comes from DynamoDB can be paid online; static placeholder
+  catalogue items (`isDemo`) are refused until they are imported/saved in the admin.
+- Delivery charge for online orders = Settings → Delivery fee (free above the threshold);
+  if no fee is set, delivery is charged as ₹0.
+- Environment variables: see `.env.example` (`RAZORPAY_*`).

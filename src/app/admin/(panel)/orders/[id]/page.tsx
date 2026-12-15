@@ -37,6 +37,30 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               <Badge tone={paymentTone(order.payment.status)}>{order.payment.method === "cod" ? "Cash on Delivery" : "Online"} · {cap(order.payment.status)}</Badge>
               {order.couponCode && <Badge tone="info">Coupon {order.couponCode}</Badge>}
             </div>
+            {order.payment.gateway === "razorpay" && (
+              <dl className="mt-3 grid gap-x-4 gap-y-1 font-sans text-xs text-umber sm:grid-cols-[auto_1fr]">
+                <dt>Razorpay order</dt>
+                <dd className="break-all font-mono text-ink">{order.payment.razorpayOrderId}</dd>
+                {order.payment.razorpayPaymentId && (
+                  <>
+                    <dt>Razorpay payment</dt>
+                    <dd className="break-all font-mono text-ink">{order.payment.razorpayPaymentId}</dd>
+                  </>
+                )}
+                {order.payment.paidAt && (
+                  <>
+                    <dt>Paid at</dt>
+                    <dd className="text-ink">{formatDate(order.payment.paidAt)}</dd>
+                  </>
+                )}
+                {order.payment.status !== "paid" && order.payment.failureReason && (
+                  <>
+                    <dt>Last failure</dt>
+                    <dd className="text-ink">{order.payment.failureReason}</dd>
+                  </>
+                )}
+              </dl>
+            )}
             <h2 className="mt-4 font-display text-[1.3rem] font-bold text-burgundy">Items</h2>
             <ul className="mt-2 divide-y divide-gold/20 font-sans text-sm">
               {order.items.map((i, n) => (

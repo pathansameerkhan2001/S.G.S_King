@@ -22,8 +22,17 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
   const res = await load(listOrders);
   if (!res.ok) return <ErrorState {...res} />;
   const orders = res.data;
+  // Online checkouts that were never paid are attempts, not orders: hidden unless
+  // the admin filters by Pending/Failed payment (or searches for the order ID).
+  const isUnpaidAttempt = (o: (typeof orders)[number]) => o.payment.method === "online" && o.status === "pending" && o.payment.status !== "paid";
+  const showAttempts = payment === "pending" || payment === "failed" || !!q;
+  const hiddenAttempts = showAttempts ? 0 : orders.filter(isUnpaidAttempt).length;
   const rows = orders.filter(
-    (o) => matchesQ(q, o.orderId, o.customer.name, o.customer.phone) && (!status || o.status === status) && (!payment || o.payment.status === payment),
+    (o) =>
+      (showAttempts || !isUnpaidAttempt(o)) &&
+      matchesQ(q, o.orderId, o.customer.name, o.customer.phone) &&
+      (!status || o.status === status) &&
+      (!payment || o.payment.status === payment),
   );
 
   return (
@@ -45,13 +54,16 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
           </select>
         </label>
         <button type="submit" className="h-10 rounded-xl border border-gold/50 px-4 font-sans text-sm font-semibold text-burgundy hover:bg-gold-pale">Apply</button>
-        <p role="status" className="ml-auto font-sans text-sm text-umber">{rows.length} of {orders.length} orders</p>
+        <p role="status" className="ml-auto font-sans text-sm text-umber">
+          {rows.length} of {orders.length} orders
+          {hiddenAttempts > 0 && <span className="block text-xs">{hiddenAttempts} unpaid online checkout {hiddenAttempts === 1 ? "attempt" : "attempts"} hidden (filter Payment: Pending/Failed to view)</span>}
+        </p>
       </form>
 
       {orders.length === 0 ? (
         <EmptyState
           title="No orders yet"
-          text="Orders appear here once the storefront checkout is connected to the orders backend. Current storefront checkout sends order requests via WhatsApp/email and does not create records."
+          text="Paid online (Razorpay) orders appear here automatically. Cash on Delivery checkout still sends order requests via WhatsApp/email and does not create records."
         />
       ) : rows.length === 0 ? (
         <EmptyState title="No orders match" text="Try a different search or filter." />
