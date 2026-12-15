@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, Banknote, CreditCard, Info, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Info, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -30,6 +30,7 @@ import {
 import type { CreateOnlineOrderResponse } from "@/lib/payments/types";
 
 import { LineThumb } from "./LineThumb";
+import { CodNotice, PaymentMethodOptions } from "./PaymentMethodOptions";
 import { OrderSummary } from "./OrderSummary";
 
 const initial: CheckoutDetails = {
@@ -287,31 +288,7 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
 
         <fieldset disabled={busy} className="rounded-2xl border border-gold/30 bg-ivory p-5 sm:p-6 disabled:opacity-80">
           <legend className="px-1 font-display text-[1.4rem] font-bold text-burgundy">Payment method</legend>
-          <div className="mt-2 grid gap-3">
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gold/45 p-4 has-[:checked]:border-burgundy has-[:checked]:bg-gold-pale/50">
-              <input type="radio" name="paymentMethod" checked={details.paymentMethod === "cod"} onChange={() => set("paymentMethod", "cod")} className="mt-1 size-4 accent-[#650a16]" />
-              <Banknote aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold-deep" />
-              <span>
-                <span className="block font-display text-[1.1rem] font-semibold text-ink">Cash on Delivery</span>
-                <span className="block font-sans text-xs text-umber">Availability for your PIN code will be confirmed with your order.</span>
-              </span>
-            </label>
-            {onlinePayment ? (
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gold/45 p-4 has-[:checked]:border-burgundy has-[:checked]:bg-gold-pale/50">
-                <input type="radio" name="paymentMethod" checked={details.paymentMethod === "online"} onChange={() => set("paymentMethod", "online")} className="mt-1 size-4 accent-[#650a16]" />
-                <CreditCard aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold-deep" />
-                <span>
-                  <span className="block font-display text-[1.1rem] font-semibold text-ink">Pay Online</span>
-                  <span className="block font-sans text-xs text-umber">UPI, cards, net banking and wallets, secured by Razorpay.</span>
-                </span>
-              </label>
-            ) : (
-              <p className="flex items-center gap-2 font-sans text-xs text-umber">
-                <CreditCard aria-hidden="true" className="size-4 shrink-0 text-gold-deep" />
-                Online payment (UPI / cards) will be added once our payment gateway is connected.
-              </p>
-            )}
-          </div>
+          <PaymentMethodOptions onlinePayment={onlinePayment} value={details.paymentMethod} onChange={(m) => set("paymentMethod", m)} />
         </fieldset>
 
         <Link href="/cart" className="inline-flex min-h-11 items-center gap-2 font-display text-[1.08rem] font-semibold text-burgundy hover:underline">
@@ -341,13 +318,7 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
           </ul>
         </section>
         <OrderSummary summary={summary}>
-          {!isOnline && !commerce.onlineOrderingLive && (
-            <p className="mb-3 flex gap-2 rounded-xl bg-gold-pale/60 p-3 font-sans text-xs leading-relaxed text-ink">
-              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-deep" />
-              Online ordering is being set up. Submitting creates an order request you can send to us on WhatsApp or email to
-              confirm. No payment is taken on this website.
-            </p>
-          )}
+          {!isOnline && !commerce.onlineOrderingLive && <CodNotice onlinePayment={onlinePayment} />}
           {isOnline && <PaymentStatus phase={phase} />}
           <button
             type="submit"
