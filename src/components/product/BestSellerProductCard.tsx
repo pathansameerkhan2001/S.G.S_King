@@ -42,9 +42,7 @@ export function BestSellerProductCard({ product, showWishlist = true }: BestSell
               fill
               unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
               sizes="(min-width: 1280px) 300px, (min-width: 1024px) 23vw, 48vw"
-              className={`transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] ${
-                image.fit === "contain" ? "object-contain p-4" : "object-cover"
-              }`}
+              className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] object-contain object-center p-3 sm:p-4"
             />
           ) : (
             <span className="flex size-full flex-col items-center justify-center gap-2 text-gold-deep/60">

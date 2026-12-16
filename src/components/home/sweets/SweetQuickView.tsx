@@ -30,7 +30,7 @@ export function SweetQuickView({ product }: { product: SweetProduct }) {
             fill
             unoptimized={product.image.src.endsWith(".svg") || product.image.src.startsWith("/api/media/")}
             sizes="(min-width: 640px) 400px, 92vw"
-            className={product.image.fit === "contain" ? "object-contain p-6" : "object-cover"}
+            className="object-contain object-center p-6"
           />
         ) : (
           <span className="flex size-full items-center justify-center text-gold-deep/60">

@@ -41,9 +41,7 @@ export function ComboProductCard({ combo, onQuickView }: ComboProductCardProps) 
               fill
               unoptimized={combo.image.src.endsWith(".svg") || combo.image.src.startsWith("/api/media/")}
               sizes="(min-width: 1280px) 300px, (min-width: 1024px) 31vw, (min-width: 640px) 44vw, 80vw"
-              className={`transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] ${
-                combo.image.fit === "contain" ? "object-contain p-4" : "object-cover"
-              }`}
+              className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] object-contain object-center p-3 sm:p-4"
             />
           ) : (
             <span className="flex size-full flex-col items-center justify-center gap-2 text-gold-deep/60">
