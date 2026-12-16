@@ -4,6 +4,21 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    // Product/hero media lives in a private S3 bucket and is streamed by /api/media
+    // (immutable, content-addressed keys). Only these local paths may be optimized;
+    // no query strings, no remote hosts, so the optimizer can't be abused as a proxy.
+    localPatterns: [
+      { pathname: "/api/media/**", search: "" },
+      { pathname: "/images/**", search: "" },
+    ],
+    formats: ["image/avif", "image/webp"],
+    qualities: [70, 75],
+    // Smaller card-sized widths so product cards never download large files.
+    imageSizes: [32, 48, 64, 96, 128, 160, 256, 320, 384],
+    // Product originals are a few MB at most; refuse anything absurd.
+    maximumResponseBody: 25_000_000,
+  },
   experimental: {
     proxyClientMaxBodySize: "30mb",
   },

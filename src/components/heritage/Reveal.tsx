@@ -1,13 +1,13 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import type { ReactNode } from "react";
 
 type RevealProps = { children: ReactNode; delay?: number; as?: "div" | "li"; className?: string };
 
 /** Gentle fade-up when scrolled into view (respects reduced motion via MotionConfig). */
 export function Reveal({ children, delay = 0, as = "div", className }: RevealProps) {
-  const Tag = as === "li" ? motion.li : motion.div;
+  const Tag = as === "li" ? m.li : m.div;
   return (
     <Tag
       initial={{ opacity: 0, y: 22 }}

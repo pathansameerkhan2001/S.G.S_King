@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Heart } from "lucide-react";
 
 import { Mandala } from "@/components/decor/Ornaments";
@@ -29,7 +29,7 @@ export function TestimonialsSection() {
       />
 
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 lg:px-10 xl:px-16">
-        <motion.header
+        <m.header
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.6 }}
@@ -51,7 +51,7 @@ export function TestimonialsSection() {
             <span className="size-1.5 rotate-45 bg-gold" />
             <span className="h-px w-12 bg-gradient-to-l from-gold/0 to-gold sm:w-20" />
           </div>
-        </motion.header>
+        </m.header>
 
         <ul
           aria-label="Customer reviews"
@@ -61,7 +61,7 @@ export function TestimonialsSection() {
           ].join(" ")}
         >
           {activeTestimonials.map((testimonial, index) => (
-            <motion.li
+            <m.li
               key={testimonial.id}
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -70,7 +70,7 @@ export function TestimonialsSection() {
               className="w-[80%] max-w-[320px] shrink-0 snap-center sm:w-auto sm:max-w-none"
             >
               <TestimonialCard testimonial={testimonial} />
-            </motion.li>
+            </m.li>
           ))}
         </ul>
       </div>

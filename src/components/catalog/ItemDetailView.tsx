@@ -56,9 +56,9 @@ function Gallery({ item }: { item: CatalogItem }) {
               alt={image.alt}
               fill
               preload
-              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
+              unoptimized={image.src.endsWith(".svg")}
               sizes="(min-width: 1024px) 560px, 100vw"
-              className={image.fit === "contain" ? "object-contain p-6" : "object-cover"}
+              className="object-contain object-center p-4 sm:p-6"
             />
             <button
               type="button"
@@ -97,9 +97,9 @@ function Gallery({ item }: { item: CatalogItem }) {
                   src={img.src}
                   alt=""
                   fill
-                  unoptimized={img.src.endsWith(".svg") || img.src.startsWith("/api/media/")}
+                  unoptimized={img.src.endsWith(".svg")}
                   sizes="80px"
-                  className="object-cover"
+                  className="bg-cream object-contain object-center p-1"
                 />
               </button>
             </li>
@@ -117,7 +117,7 @@ function Gallery({ item }: { item: CatalogItem }) {
               src={image.src}
               alt={image.alt}
               fill
-              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
+              unoptimized={image.src.endsWith(".svg")}
               sizes="820px"
               className="object-contain"
             />

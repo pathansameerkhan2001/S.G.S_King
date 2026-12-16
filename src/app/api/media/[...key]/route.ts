@@ -43,7 +43,13 @@ export async function GET(request: Request, context: { params: Promise<{ key: st
 
     const headers = new Headers();
     headers.set("Content-Type", contentType);
-    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    // Keys are unique per upload (UUID names), so the bytes behind a URL never change.
+    // s-maxage lets the CDN cache full responses too (instead of re-streaming from S3);
+    // partial (Range) responses for video are left to the browser cache.
+    headers.set(
+      "Cache-Control",
+      res.ContentRange ? "public, max-age=31536000, immutable" : "public, max-age=31536000, s-maxage=31536000, immutable",
+    );
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Accept-Ranges", res.AcceptRanges ?? "bytes");
     if (res.ContentLength !== undefined) headers.set("Content-Length", String(res.ContentLength));

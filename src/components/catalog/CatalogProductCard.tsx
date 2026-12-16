@@ -35,7 +35,7 @@ export function CatalogProductCard({ item, headingLevel = "h3" }: { item: Catalo
               src={image.src}
               alt=""
               fill
-              unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
+              unoptimized={image.src.endsWith(".svg")}
               sizes="(min-width: 1280px) 280px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 48vw"
               className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05] object-contain object-center p-3 sm:p-4"
             />

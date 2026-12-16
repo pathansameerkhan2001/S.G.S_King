@@ -139,9 +139,9 @@ test("HeroSlider renders image-only carousel markup with no hero headings, copy,
 
   // Confirm multi-slide art direction + controls render
   assert.match(html, /<picture/);
-  assert.match(html, /\/api\/media\/homepage\/2026\/12\/banner-1-d\.jpg/);
-  assert.match(html, /\/api\/media\/homepage\/2026\/12\/banner-1-m\.jpg/);
-  assert.match(html, /\/api\/media\/homepage\/2026\/12\/banner-2-d\.webp/);
+  assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-1-d\.jpg/); // served via the image optimizer
+  assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-1-m\.jpg/); // served via the image optimizer
+  assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-2-d\.webp/); // served via the image optimizer
   assert.match(html, /aria-label="Previous slide"/);
   assert.match(html, /aria-label="Next slide"/);
   assert.match(html, /aria-label="Slide 1 of 2"/);
@@ -262,4 +262,22 @@ test("Hero slider persistence normalizes slide order and preserves other homepag
   const liveSlides = resolveStorefrontHeroSlides(slider);
   assert.equal(liveSlides.length, 1);
   assert.equal(liveSlides[0]?.id, "slide-2");
+});
+
+test("Hero slider serves optimized responsive images (not the original files), first slide eager", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(HeroSlider, {
+      slides: [
+        { id: "a", desktopSrc: "/api/media/homepage/2026/12/a-desk.png", mobileSrc: "/api/media/homepage/2026/12/a-mob.png", alt: "A", isFallback: false },
+        { id: "b", desktopSrc: "/api/media/homepage/2026/12/b-desk.png", mobileSrc: "/api/media/homepage/2026/12/b-desk.png", alt: "B", isFallback: false },
+      ] as never,
+    }),
+  );
+  assert.match(html, /srcSet="\/_next\/image\?url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fa-desk\.png&amp;w=640/);
+  assert.doesNotMatch(html, /srcSet="\/api\/media\//, "no raw originals in srcset");
+  const imgs = html.match(/<img[^>]*>/g) ?? [];
+  assert.equal(imgs.length, 2);
+  assert.match(imgs[0], /loading="eager"/);
+  assert.match(imgs[0], /fetchPriority="high"/i);
+  assert.match(imgs[1], /loading="lazy"/);
 });

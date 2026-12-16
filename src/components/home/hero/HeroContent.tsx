@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
+import { m, type Variants } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -35,7 +35,7 @@ export function HeroContent({
   const hasSecondary = Boolean(config.secondaryCtaLabel?.trim() && config.secondaryCtaHref?.trim());
 
   return (
-    <motion.div
+    <m.div
       variants={container}
       initial="hidden"
       animate="show"
@@ -49,18 +49,18 @@ export function HeroContent({
     >
       {/* Eyebrow badge */}
       {config.eyebrow.trim().length > 0 && (
-        <motion.p
+        <m.p
           variants={item}
           className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-gold/80 bg-gold-pale/85 px-3.5 py-1.5 font-display text-[clamp(0.92rem,4.3vw,1.05rem)] font-semibold text-ink shadow-[inset_0_0_0_3px_rgba(255,249,240,0.7)] sm:gap-3 sm:px-6 sm:text-[1.15rem] xl:text-[1.3rem] ${centered ? "mx-auto" : ""}`}
         >
           <LeafSprig className="h-3.5 w-5 text-gold-deep sm:h-4 sm:w-6" />
           {config.eyebrow}
           <LeafSprig className="h-3.5 w-5 text-gold-deep sm:h-4 sm:w-6" />
-        </motion.p>
+        </m.p>
       )}
 
       {/* Headline */}
-      <motion.h1
+      <m.h1
         id={headingId}
         variants={item}
         className="mt-6 font-display text-[clamp(2rem,calc(11.6vw_-_2px),3.9rem)] font-bold leading-[1] tracking-[-0.012em] text-burgundy sm:mt-7 lg:text-[3.5rem] xl:mt-8 xl:text-[4.6rem] 2xl:text-[4.85rem]"
@@ -79,20 +79,20 @@ export function HeroContent({
             <CurvedUnderline className="absolute bottom-[-0.04em] left-[34%] h-[0.26em] w-[70%] text-gold" />
           </span>
         )}
-      </motion.h1>
+      </m.h1>
 
       {/* Supporting copy */}
       {config.description.trim().length > 0 && (
-        <motion.p
+        <m.p
           variants={item}
           className={`mt-5 max-w-[31rem] text-pretty font-display text-[1.2rem] leading-[1.4] text-ink/90 sm:text-[1.3rem] xl:mt-7 xl:text-[1.42rem] xl:leading-[1.36] ${centered ? "mx-auto" : ""}`}
         >
           {config.description}
-        </motion.p>
+        </m.p>
       )}
 
       {/* CTAs */}
-      <motion.div
+      <m.div
         variants={item}
         className={`mt-7 flex flex-wrap gap-3 sm:gap-4 xl:mt-9 xl:gap-5 [&>*]:grow sm:[&>*]:grow-0 ${centered ? "justify-center" : ""}`}
       >
@@ -115,13 +115,13 @@ export function HeroContent({
             {config.secondaryCtaLabel}
           </Link>
         )}
-      </motion.div>
+      </m.div>
 
       {/* Mobile / tablet: landscape sketch with the location badge on top */}
-      <motion.div variants={item} className="relative mt-5 h-[84px] sm:mt-6 sm:h-[100px] lg:hidden">
+      <m.div variants={item} className="relative mt-5 h-[84px] sm:mt-6 sm:h-[100px] lg:hidden">
         <HeritageLandscape className="absolute -left-4 bottom-0 h-full w-[calc(100%+2rem)] text-sepia opacity-55 sm:-left-6" />
         <LocationBadge className={`absolute bottom-2 ${centered ? "left-1/2 -translate-x-1/2" : "left-0"}`} />
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import Image from "next/image";
 
 import type { HeroConfig } from "@/lib/admin/schemas";
@@ -46,7 +46,7 @@ function MediaElement({
       alt={slot.alt}
       fill
       preload={preload}
-      unoptimized={!slot.isDefaultAsset}
+      unoptimized={slot.src.endsWith(".svg")}
       sizes={sizes}
       className={`object-cover ${objectClass}`}
     />
@@ -78,7 +78,7 @@ export function HeroImage({
   const desktopPos = heroFocalPointClass(config.focalPoint, true);
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, scale: 1.02 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
@@ -116,6 +116,6 @@ export function HeroImage({
 
       {/* Vignette / overlay to tie media into the palette */}
       {overlayClass && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${overlayClass}`} />}
-    </motion.div>
+    </m.div>
   );
 }

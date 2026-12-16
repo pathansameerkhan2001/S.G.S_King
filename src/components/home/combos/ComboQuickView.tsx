@@ -62,7 +62,7 @@ export function ComboQuickView({ combo, onClose }: ComboQuickViewProps) {
                 src={combo.image.src}
                 alt={combo.image.alt}
                 fill
-                unoptimized={combo.image.src.endsWith(".svg") || combo.image.src.startsWith("/api/media/")}
+                unoptimized={combo.image.src.endsWith(".svg")}
                 sizes="(min-width: 640px) 400px, 92vw"
                 className="object-contain object-center p-6"
               />

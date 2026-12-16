@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ResolvedHeroVideo } from "@/lib/storefront/cms";
 
+import { HeroPicture } from "./HeroPicture";
+
 type ConnectionInfo = { saveData?: boolean; effectiveType?: string };
 
 /**
@@ -64,16 +66,9 @@ export function HeroVideo({ video }: { video: ResolvedHeroVideo }) {
   return (
     <section aria-label="Featured showcase" className="relative w-full overflow-hidden border-b border-gold/35 bg-cream">
       <div className="relative aspect-[4/3] w-full sm:aspect-[16/9] lg:max-h-[680px]">
-        <picture className="absolute inset-0 block size-full">
-          <source media="(min-width: 768px)" srcSet={video.desktopPoster} />
-          <img
-            src={video.mobilePoster}
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-            className="block size-full object-cover object-center"
-          />
-        </picture>
+        <div className="absolute inset-0">
+          <HeroPicture desktopSrc={video.desktopPoster} mobileSrc={video.mobilePoster} alt="" eager />
+        </div>
 
         {source && !failed && (
           <video

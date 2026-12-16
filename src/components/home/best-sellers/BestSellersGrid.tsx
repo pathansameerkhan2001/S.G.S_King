@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useEffect } from "react";
 
 import { BestSellerProductCard } from "@/components/product/BestSellerProductCard";
@@ -23,7 +23,7 @@ export function BestSellersGrid({
   return (
     <ul className="grid grid-cols-2 gap-3 min-[400px]:gap-4 sm:gap-6 lg:grid-cols-4 lg:gap-5 xl:gap-7">
       {products.map((product, index) => (
-        <motion.li
+        <m.li
           key={product.id}
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -32,7 +32,7 @@ export function BestSellersGrid({
           className="min-w-0"
         >
           <BestSellerProductCard product={product} />
-        </motion.li>
+        </m.li>
       ))}
     </ul>
   );

@@ -28,7 +28,7 @@ export function SweetQuickView({ product }: { product: SweetProduct }) {
             src={product.image.src}
             alt={product.image.alt}
             fill
-            unoptimized={product.image.src.endsWith(".svg") || product.image.src.startsWith("/api/media/")}
+            unoptimized={product.image.src.endsWith(".svg")}
             sizes="(min-width: 640px) 400px, 92vw"
             className="object-contain object-center p-6"
           />

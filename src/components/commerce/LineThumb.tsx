@@ -12,7 +12,7 @@ export function LineThumb({ item, size = "size-20 sm:size-24" }: { item: Catalog
           src={image.src}
           alt=""
           fill
-          unoptimized={image.src.endsWith(".svg") || image.src.startsWith("/api/media/")}
+          unoptimized={image.src.endsWith(".svg")}
           sizes="96px"
           className="object-cover"
         />

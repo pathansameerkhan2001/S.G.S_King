@@ -18,11 +18,11 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   await requireAdmin("/admin/hero");
   const params = await searchParams;
   const res = await load(async () => {
-    const [doc, library] = await Promise.all([readDoc("homepage"), mediaLibrary("homepage")]);
+    const [doc, library] = await Promise.all([readDoc("homepage"), mediaLibrary("homepage", 1080)]);
     const config = resolveHeroSliderConfig(doc.data);
     const v = config.video;
     const keys = [...config.slides.flatMap((s) => [s.desktopImageKey, s.mobileImageKey]), v?.desktopVideoKey, v?.mobileVideoKey, v?.posterKey, v?.mobilePosterKey];
-    const previews = await previewsFor(keys);
+    const previews = await previewsFor(keys, 1080);
     return { doc, config, library, previews, maxVideoBytes: getAwsDataConfig().maxVideoUploadBytes };
   });
   if (!res.ok) return <ErrorState {...res} />;

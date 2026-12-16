@@ -9,7 +9,7 @@ import { paymentStatusLabels } from "@/lib/admin/schemas";
 import { requireAdmin } from "@/lib/server/auth";
 import { missingConfig } from "@/lib/server/env";
 import { load } from "@/lib/server/load";
-import { listCategories, listCombos, listOrders, listProducts } from "@/lib/server/repo/catalog";
+import { listCategories, listCombos, listOrderSummaries, listProducts } from "@/lib/server/repo/catalog";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -17,7 +17,7 @@ const LOW_STOCK = 5;
 
 /** Loads everything the dashboard needs (outside render). */
 async function loadDashboard() {
-  const [orders, products, categories, combos] = await Promise.all([listOrders(), listProducts(), listCategories(), listCombos()]);
+  const [orders, products, categories, combos] = await Promise.all([listOrderSummaries(), listProducts(), listCategories(), listCombos()]);
   return { orders, products, categories, combos, since: Date.now() - 30 * 24 * 3600 * 1000 };
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -13,12 +13,22 @@ export class ConflictError extends Error {
   }
 }
 
-/** Reads every item (paginated Scan). Fine for catalogue-sized tables; capped for safety. */
-export async function scanAll<T>(table: string, limit = 5000): Promise<T[]> {
+/**
+ * Reads every item (paginated Scan). Fine for catalogue-sized tables; capped for safety.
+ * `attributes` limits the returned top-level attributes (smaller responses and less
+ * parsing for list views); omit it to read whole items.
+ */
+export async function scanAll<T>(table: string, limit = 5000, attributes?: readonly string[]): Promise<T[]> {
   const items: T[] = [];
+  const projection = attributes?.length
+    ? {
+        ProjectionExpression: attributes.map((_, i) => `#a${i}`).join(", "),
+        ExpressionAttributeNames: Object.fromEntries(attributes.map((a, i) => [`#a${i}`, a])),
+      }
+    : {};
   let ExclusiveStartKey: ScanCommandInput["ExclusiveStartKey"];
   do {
-    const res = await dynamo().send(new ScanCommand({ TableName: table, ExclusiveStartKey }));
+    const res = await dynamo().send(new ScanCommand({ TableName: table, ExclusiveStartKey, ...projection }));
     items.push(...((res.Items ?? []) as T[]));
     ExclusiveStartKey = res.LastEvaluatedKey;
   } while (ExclusiveStartKey && items.length < limit);

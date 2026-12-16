@@ -74,7 +74,7 @@ export function FooterCategories({ categories = staticCategories }: { categories
                   src={category.image.src}
                   alt=""
                   fill
-                  unoptimized={category.image.src.endsWith(".svg") || category.image.src.startsWith("/api/media/")}
+                  unoptimized={category.image.src.endsWith(".svg")}
                   sizes="32px"
                   className="scale-[1.6] object-cover object-[50%_62%]"
                 />

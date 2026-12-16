@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { ArrowRight, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import type { RefObject } from "react";
@@ -23,7 +23,7 @@ export function CartPreview({ open, id, count, onClose, panelRef }: CartPreviewP
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           ref={panelRef}
           id={id}
           role="dialog"
@@ -60,7 +60,7 @@ export function CartPreview({ open, id, count, onClose, panelRef }: CartPreviewP
               <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

@@ -2,18 +2,17 @@ import "server-only";
 
 import type { LibraryImage } from "@/components/admin/ImagePicker";
 
-import { listMedia, signedUrl, type MediaFolder } from "./repo/media";
+import { listMedia, mediaPreviewUrl, type MediaFolder, type PreviewWidth } from "./repo/media";
 
-/** Media library items for pickers (signed preview URLs, 10 min). */
-export async function mediaLibrary(folder?: MediaFolder): Promise<LibraryImage[]> {
-  return (await listMedia(folder)).map((m) => ({ key: m.key, url: m.url, name: m.name, kind: m.kind }));
+/** Media library items for pickers (optimized preview URLs, see mediaPreviewUrl). */
+export async function mediaLibrary(folder?: MediaFolder, previewWidth: PreviewWidth = 384): Promise<LibraryImage[]> {
+  return (await listMedia(folder, previewWidth)).map((m) => ({ key: m.key, url: m.url, name: m.name, kind: m.kind }));
 }
 
-/** Signed preview URLs for already-selected keys. */
-export async function previewsFor(keys: (string | undefined)[]): Promise<Record<string, string>> {
+/** Optimized preview URLs for already-selected keys (no S3 round trips). */
+export async function previewsFor(keys: (string | undefined)[], width: PreviewWidth = 384): Promise<Record<string, string>> {
   const unique = [...new Set(keys.filter((k): k is string => !!k))];
-  const entries = await Promise.all(unique.map(async (k) => [k, await signedUrl(k)] as const));
-  return Object.fromEntries(entries);
+  return Object.fromEntries(unique.map((k) => [k, mediaPreviewUrl(k, width)] as const));
 }
 
 /** Reads a JSON "payload" field posted by admin forms. */

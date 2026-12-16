@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Touc
 
 import type { ResolvedHeroSlide } from "@/lib/storefront/cms";
 
+import { HeroPicture } from "./HeroPicture";
+
 type HeroSliderProps = {
   slides: ResolvedHeroSlide[];
   autoplaySeconds?: number;
@@ -125,17 +127,7 @@ export function HeroSlider({
                 aria-hidden={multiSlide ? index !== safeIndex : undefined}
                 className="relative h-full w-full shrink-0"
               >
-                <picture className="block size-full">
-                  <source media="(min-width: 768px)" srcSet={slide.desktopSrc} />
-                  <img
-                    src={slide.mobileSrc}
-                    alt={slide.alt}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "auto"}
-                    decoding="async"
-                    className="block size-full object-cover object-center"
-                  />
-                </picture>
+                <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
               </div>
             ))}
           </div>
@@ -150,17 +142,7 @@ export function HeroSlider({
                   isCurrent ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
                 }`}
               >
-                <picture className="block size-full">
-                  <source media="(min-width: 768px)" srcSet={slide.desktopSrc} />
-                  <img
-                    src={slide.mobileSrc}
-                    alt={slide.alt}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "auto"}
-                    decoding="async"
-                    className="block size-full object-cover object-center"
-                  />
-                </picture>
+                <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
               </div>
             );
           })

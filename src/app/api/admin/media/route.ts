@@ -4,7 +4,7 @@ import type { MediaKind } from "@/lib/admin/media-validation";
 import { getAdminSession, isSameOrigin } from "@/lib/server/auth";
 import { getAwsDataConfig } from "@/lib/server/env";
 import { actionError } from "@/lib/server/load";
-import { mediaFolders, signedUrl, uploadMedia, type MediaFolder } from "@/lib/server/repo/media";
+import { mediaFolders, mediaPreviewUrl, uploadMedia, type MediaFolder } from "@/lib/server/repo/media";
 
 /** Image/video upload (multipart). ADMIN session + same-origin required. */
 export async function POST(request: Request) {
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   try {
     const { key, kind } = await uploadMedia(file, folder as MediaFolder, session.email ?? session.sub, allowedKinds);
-    return NextResponse.json({ key, kind, url: await signedUrl(key) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ key, kind, url: mediaPreviewUrl(key, 640) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ error: actionError(e).message }, { status: 400 });
   }

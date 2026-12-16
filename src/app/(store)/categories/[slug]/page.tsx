@@ -65,7 +65,7 @@ async function CategoryContent({ params }: { params: Promise<{ slug: string }> }
             src={category.image.src}
             alt={category.image.alt}
             fill
-            unoptimized={category.image.src.endsWith(".svg") || category.image.src.startsWith("/api/media/")}
+            unoptimized={category.image.src.endsWith(".svg")}
             sizes="192px"
             className="object-cover"
             preload
@@ -101,7 +101,7 @@ async function CategoryContent({ params }: { params: Promise<{ slug: string }> }
                       src={c.image.src}
                       alt=""
                       fill
-                      unoptimized={c.image.src.endsWith(".svg") || c.image.src.startsWith("/api/media/")}
+                      unoptimized={c.image.src.endsWith(".svg")}
                       sizes="96px"
                       className="scale-125 object-cover object-[50%_60%]"
                     />

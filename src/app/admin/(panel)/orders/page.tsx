@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -8,13 +9,14 @@ import { UNPAID_PAYMENT_STATUSES } from "@/lib/admin/payment-rules";
 import { orderStatuses, paymentStatuses, paymentStatusLabels } from "@/lib/admin/schemas";
 import { requireAdmin } from "@/lib/server/auth";
 import { load } from "@/lib/server/load";
-import { listOrders } from "@/lib/server/repo/catalog";
+import { listOrderSummaries } from "@/lib/server/repo/catalog";
 
 export const metadata: Metadata = { title: "Orders" };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const UNPAID: readonly string[] = UNPAID_PAYMENT_STATUSES;
+const PAGE_SIZE = 50;
 
 async function OrdersContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin("/admin/orders");
@@ -22,7 +24,8 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
   const status = typeof params.status === "string" && (orderStatuses as readonly string[]).includes(params.status) ? params.status : "";
   const payment = typeof params.payment === "string" && (paymentStatuses as readonly string[]).includes(params.payment) ? params.payment : "";
-  const res = await load(listOrders);
+  const pageRaw = typeof params.page === "string" ? Number(params.page) : 1;
+  const res = await load(listOrderSummaries);
   if (!res.ok) return <ErrorState {...res} />;
   const orders = res.data;
   // Online checkouts that were never paid are attempts, not orders: hidden unless
@@ -45,6 +48,18 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
   const rows = orders.filter(
     (o) => (showAttempts || !isUnpaidAttempt(o)) && matchesSearch(o) && (!status || o.status === status) && (!payment || o.payment.status === payment),
   );
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Number.isFinite(pageRaw) ? Math.min(totalPages, Math.max(1, Math.trunc(pageRaw))) : 1;
+  const pageRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (status) sp.set("status", status);
+    if (payment) sp.set("payment", payment);
+    if (n > 1) sp.set("page", String(n));
+    const qs = sp.toString();
+    return `/admin/orders${qs ? `?${qs}` : ""}`;
+  };
   const counts = Object.fromEntries(paymentStatuses.map((p) => [p, orders.filter((o) => o.payment.status === p).length])) as Record<string, number>;
   const chipHref = (p: string) => {
     const sp = new URLSearchParams();
@@ -79,7 +94,7 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
         </ul>
       </nav>
 
-      <form className="mb-4 flex flex-wrap items-end gap-2" role="search" aria-label="Filter orders">
+      <Form action="/admin/orders" replace scroll={false} className="mb-4 flex flex-wrap items-end gap-2" role="search" aria-label="Filter orders">
         <label className="min-w-[220px] flex-1 font-sans text-xs font-semibold text-umber">
           Search
           <input
@@ -106,10 +121,10 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
         </label>
         <button type="submit" className="h-10 rounded-xl border border-gold/50 px-4 font-sans text-sm font-semibold text-burgundy hover:bg-gold-pale">Apply</button>
         <p role="status" className="w-full font-sans text-sm text-umber sm:ml-auto sm:w-auto">
-          {rows.length} of {orders.length} orders
+          {rows.length} of {orders.length} orders{totalPages > 1 && ` · page ${currentPage} of ${totalPages}`}
           {hiddenAttempts > 0 && <span className="block text-xs">{hiddenAttempts} unpaid online checkout {hiddenAttempts === 1 ? "attempt" : "attempts"} hidden (filter by Pending, Authorized, Failed or Cancelled to view)</span>}
         </p>
-      </form>
+      </Form>
 
       {orders.length === 0 ? (
         <EmptyState
@@ -122,7 +137,7 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
         <>
           {/* Phones: cards */}
           <ul className="space-y-3 md:hidden">
-            {rows.map((o) => (
+            {pageRows.map((o) => (
               <li key={o.orderId}>
                 <Link href={`/admin/orders/${encodeURIComponent(o.orderId)}`} className="block rounded-2xl border border-gold/35 bg-ivory p-4 hover:border-burgundy">
                   <div className="flex items-start justify-between gap-3">
@@ -154,7 +169,7 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
                 </tr>
               </thead>
               <tbody>
-                {rows.map((o) => (
+                {pageRows.map((o) => (
                   <tr key={o.orderId} className="hover:bg-cream/40">
                     <td className={td}>
                       <Link href={`/admin/orders/${encodeURIComponent(o.orderId)}`} className="font-mono text-xs font-semibold text-burgundy hover:underline">{o.orderId}</Link>
@@ -170,6 +185,17 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
               </tbody>
             </TableWrap>
           </div>
+          {totalPages > 1 && (
+            <nav aria-label="Orders pages" className="mt-4 flex items-center justify-between gap-3 font-sans text-sm">
+              {currentPage > 1 ? (
+                <Link href={pageHref(currentPage - 1)} className="rounded-xl border border-gold/50 px-4 py-2 font-semibold text-burgundy hover:bg-gold-pale">← Newer</Link>
+              ) : <span />}
+              <span className="text-umber">Page {currentPage} of {totalPages}</span>
+              {currentPage < totalPages ? (
+                <Link href={pageHref(currentPage + 1)} className="rounded-xl border border-gold/50 px-4 py-2 font-semibold text-burgundy hover:bg-gold-pale">Older →</Link>
+              ) : <span />}
+            </nav>
+          )}
         </>
       )}
     </>

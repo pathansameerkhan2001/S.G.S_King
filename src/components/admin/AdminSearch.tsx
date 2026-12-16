@@ -2,7 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { activeNavItem } from "./nav";
 
@@ -23,13 +23,29 @@ function SearchBox({ pathname }: { pathname: string }) {
   const params = useSearchParams();
   const item = activeNavItem(pathname);
   const [value, setValue] = useState(params.get("q") ?? "");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   if (!item?.search) return <div className="flex-1" />;
+  const onListPage = item.href === pathname;
 
-  const submit = (q: string) => {
-    const next = new URLSearchParams(item.href === pathname ? params.toString() : "");
+  const submit = (q: string, replace = false) => {
+    if (timer.current) clearTimeout(timer.current);
+    const next = new URLSearchParams(onListPage ? params.toString() : "");
     if (q.trim()) next.set("q", q.trim());
     else next.delete("q");
-    router.push(`${item.href}${next.toString() ? `?${next}` : ""}`);
+    next.delete("page"); // a new query starts on page 1
+    const href = `${item.href}${next.toString() ? `?${next}` : ""}`;
+    if (replace) router.replace(href, { scroll: false });
+    else router.push(href);
+  };
+  // Live results while typing on the list page itself (debounced, no history spam).
+  const onType = (q: string) => {
+    setValue(q);
+    if (!onListPage) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => submit(q, true), 400);
   };
 
   return (
@@ -49,7 +65,7 @@ function SearchBox({ pathname }: { pathname: string }) {
         id="admin-search"
         type="search"
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => onType(e.target.value)}
         placeholder={item.search}
         autoComplete="off"
         className="h-11 w-full rounded-xl border border-gold/45 bg-ivory pl-10 pr-10 font-sans text-[0.9rem] text-ink placeholder:text-umber/70 focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-gold/40"

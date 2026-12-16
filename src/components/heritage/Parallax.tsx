@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { m, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
@@ -25,8 +25,8 @@ export function Parallax({ children, distance = 40, className }: { children: Rea
   const active = wide && !reduce;
 
   return (
-    <motion.div ref={ref} aria-hidden="true" className={className} style={active ? { y } : undefined}>
+    <m.div ref={ref} aria-hidden="true" className={className} style={active ? { y } : undefined}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }

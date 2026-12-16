@@ -18,13 +18,13 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   await requireAdmin("/admin/homepage");
   const params = await searchParams;
   const res = await load(async () => {
-    const [doc, products, categories, library] = await Promise.all([readDoc("homepage"), listProducts(), listCategories(), mediaLibrary("homepage")]);
+    const [doc, products, categories, library] = await Promise.all([readDoc("homepage"), listProducts(), listCategories(), mediaLibrary("homepage", 1080)]);
     const config = doc.data ?? DEFAULT_HOMEPAGE_CONFIG;
     const sliderConfig = resolveHeroSliderConfig(config);
     const previews = await previewsFor([
       ...sliderConfig.slides.flatMap((s) => [s.desktopImageKey, s.mobileImageKey]),
       ...config.promoSections.map((p) => p.imageKey),
-    ]);
+    ], 1080);
     return { doc, config, sliderConfig, products, categories, library, previews };
   });
   if (!res.ok) return <ErrorState {...res} />;

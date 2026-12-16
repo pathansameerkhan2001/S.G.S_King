@@ -110,7 +110,20 @@ export async function verifyMediaObject(key: string, expectedKind: MediaKind): P
 export const signedUrl = (key: string, seconds = 600) =>
   getSignedUrl(s3Client(), new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn: seconds });
 
-export async function listMedia(folder?: MediaFolder): Promise<MediaItem[]> {
+/**
+ * Admin preview URL for a stored media key. Images go through the Next.js image
+ * optimizer at a fixed width (a small AVIF/WebP instead of the multi-MB original);
+ * videos stream from the range-capable media route. Both read the same public
+ * media route the storefront already uses, so nothing new is exposed.
+ */
+export type PreviewWidth = 256 | 384 | 640 | 1080;
+export function mediaPreviewUrl(key: string, width: PreviewWidth = 384): string {
+  const path = `/api/media/${key.replace(/^media\//, "")}`;
+  if (mediaKindFromKey(key) === "video" || key.endsWith(".gif")) return path;
+  return `/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=70`;
+}
+
+export async function listMedia(folder?: MediaFolder, previewWidth: PreviewWidth = 256): Promise<MediaItem[]> {
   const objects: _Object[] = [];
   let ContinuationToken: string | undefined;
   do {
@@ -124,17 +137,15 @@ export async function listMedia(folder?: MediaFolder): Promise<MediaItem[]> {
   const sorted = objects
     .filter((o) => o.Key)
     .sort((a, b) => (b.LastModified?.getTime() ?? 0) - (a.LastModified?.getTime() ?? 0));
-  return Promise.all(
-    sorted.map(async (o) => ({
-      key: o.Key!,
-      folder: o.Key!.split("/")[1] ?? "",
-      name: o.Key!.split("/").pop() ?? o.Key!,
-      kind: mediaKindFromKey(o.Key!),
-      size: o.Size ?? 0,
-      uploadedAt: o.LastModified?.toISOString() ?? "",
-      url: await signedUrl(o.Key!),
-    })),
-  );
+  return sorted.map((o) => ({
+    key: o.Key!,
+    folder: o.Key!.split("/")[1] ?? "",
+    name: o.Key!.split("/").pop() ?? o.Key!,
+    kind: mediaKindFromKey(o.Key!),
+    size: o.Size ?? 0,
+    uploadedAt: o.LastModified?.toISOString() ?? "",
+    url: mediaPreviewUrl(o.Key!, previewWidth),
+  }));
 }
 
 export async function originalName(key: string) {

@@ -254,6 +254,12 @@ export async function importFullStorefrontCatalog() {
 // ---------------------------------------------------------------- orders
 export const listOrders = async () =>
   (await scanAll<Order>(tables().orders, 10000)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** What order lists and the dashboard need: everything except line items and the timeline. */
+export type OrderSummary = Pick<Order, "orderId" | "createdAt" | "updatedAt" | "status" | "payment" | "customer" | "shipping" | "totals">;
+const ORDER_SUMMARY_ATTRIBUTES = ["orderId", "createdAt", "updatedAt", "status", "payment", "customer", "shipping", "totals"] as const;
+/** Lightweight order list (projected scan): skips items and the payment timeline, which only the order page needs. */
+export const listOrderSummaries = async () =>
+  (await scanAll<OrderSummary>(tables().orders, 10000, ORDER_SUMMARY_ATTRIBUTES)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 export const getOrder = (id: string) => getItem<Order>(tables().orders, { orderId: id });
 
 /** Status / payment update with an appended timeline entry (optimistic locking). */

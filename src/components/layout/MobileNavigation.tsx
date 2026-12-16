@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { ChevronDown, MapPin, ShoppingBag, Truck, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -79,7 +79,7 @@ export function MobileNavigation({ open, id, onClose, categories = staticCategor
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[60] lg:hidden">
-          <motion.div
+          <m.div
             aria-hidden="true"
             onClick={onClose}
             initial={{ opacity: 0 }}
@@ -88,7 +88,7 @@ export function MobileNavigation({ open, id, onClose, categories = staticCategor
             transition={{ duration: 0.25 }}
             className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
           />
-          <motion.div
+          <m.div
             ref={panelRef}
             id={id}
             role="dialog"
@@ -134,7 +134,7 @@ export function MobileNavigation({ open, id, onClose, categories = staticCategor
                       </button>
                       <AnimatePresence initial={false}>
                         {categoriesOpen && (
-                          <motion.ul
+                          <m.ul
                             id={categoriesId}
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: "auto", opacity: 1 }}
@@ -154,7 +154,7 @@ export function MobileNavigation({ open, id, onClose, categories = staticCategor
                                 </Link>
                               </li>
                             ))}
-                          </motion.ul>
+                          </m.ul>
                         )}
                       </AnimatePresence>
                     </li>
@@ -205,7 +205,7 @@ export function MobileNavigation({ open, id, onClose, categories = staticCategor
                 </li>
               </ul>
             </div>
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>
