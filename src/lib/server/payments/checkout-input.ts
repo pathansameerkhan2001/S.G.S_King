@@ -63,3 +63,11 @@ export const statusQuery = z.object({
   orderId: confirmPaymentInput.shape.orderId,
   razorpayOrderId: confirmPaymentInput.shape.razorpay_order_id,
 });
+
+/** Browser report after the Razorpay window closes without success (audit only; never sets a status). */
+export const checkoutReportInput = z.object({
+  orderId: confirmPaymentInput.shape.orderId,
+  razorpayOrderId: confirmPaymentInput.shape.razorpay_order_id,
+  outcome: z.enum(["dismissed", "failed"]),
+  razorpayPaymentId: confirmPaymentInput.shape.razorpay_payment_id.optional(),
+});

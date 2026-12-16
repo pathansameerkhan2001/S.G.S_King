@@ -5,13 +5,14 @@ import { HeroForm } from "@/components/admin/HeroForm";
 import { AdminLoading, AdminPageHeader, ErrorState, Flash } from "@/components/admin/ui";
 import { mediaLibrary, previewsFor } from "@/lib/server/admin-data";
 import { requireAdmin } from "@/lib/server/auth";
+import { getAwsDataConfig } from "@/lib/server/env";
 import { load } from "@/lib/server/load";
 import { readDoc } from "@/lib/server/repo/documents";
 import { resolveHeroSliderConfig } from "@/lib/storefront/cms";
 
 import { saveHero } from "../content-actions";
 
-export const metadata: Metadata = { title: "Hero Slider" };
+export const metadata: Metadata = { title: "Hero Section" };
 
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin("/admin/hero");
@@ -19,12 +20,13 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const res = await load(async () => {
     const [doc, library] = await Promise.all([readDoc("homepage"), mediaLibrary("homepage")]);
     const config = resolveHeroSliderConfig(doc.data);
-    const keys = config.slides.flatMap((s) => [s.desktopImageKey, s.mobileImageKey]);
+    const v = config.video;
+    const keys = [...config.slides.flatMap((s) => [s.desktopImageKey, s.mobileImageKey]), v?.desktopVideoKey, v?.mobileVideoKey, v?.posterKey, v?.mobilePosterKey];
     const previews = await previewsFor(keys);
-    return { doc, config, library, previews };
+    return { doc, config, library, previews, maxVideoBytes: getAwsDataConfig().maxVideoUploadBytes };
   });
   if (!res.ok) return <ErrorState {...res} />;
-  const { doc, config, library, previews } = res.data;
+  const { doc, config, library, previews, maxVideoBytes } = res.data;
 
   return (
     <>
@@ -40,6 +42,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         etag={doc.etag}
         library={library}
         previews={previews}
+        maxVideoBytes={maxVideoBytes}
       />
     </>
   );
@@ -49,9 +52,9 @@ export default function HeroAdminPage({ searchParams }: PageProps<"/admin/hero">
   return (
     <>
       <AdminPageHeader
-        title="Hero Slider"
-        description="Manage image-only homepage hero slides: upload separate desktop & mobile banners, reorder slides, enable/disable, and publish live."
-        crumbs={[{ label: "Hero Slider" }]}
+        title="Hero Section"
+        description="Show a hero video (upload or URL, with poster and text), or image slides with separate desktop & mobile banners. The slides are the fallback whenever the video is off."
+        crumbs={[{ label: "Hero Section" }]}
       />
       <Suspense fallback={<AdminLoading label="Loading hero slider" />}>
         <Content searchParams={searchParams} />

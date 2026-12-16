@@ -387,7 +387,7 @@ test("unpaid orders expose no paid-at time or payment method (no receipt data)",
   assert.equal(res.order.razorpayPaymentId, undefined);
 });
 
-test("an invalid signature is rejected and never changes the order", async () => {
+test("an invalid signature is rejected, never changes payment state, and is audited once", async () => {
   const { deps, orders, razorpay, created, logs } = await pendingOrder();
   razorpay.payments.set("pay_GOOD000001", payment({ id: "pay_GOOD000001", order_id: created.razorpayOrderId, amount: created.amountPaise }));
   const before = structuredClone(orders.data.get(created.orderId));
@@ -398,7 +398,16 @@ test("an invalid signature is rejected and never changes the order", async () =>
       "invalid_signature",
     );
   }
-  assert.deepEqual(orders.data.get(created.orderId), before);
+  const after = orders.data.get(created.orderId)!;
+  // Status, payment and items are untouched; the only change is one audit entry (de-duplicated per payment id).
+  assert.equal(after.status, before!.status);
+  assert.deepEqual(after.payment, before!.payment);
+  assert.deepEqual(after.items, before!.items);
+  const added = after.timeline.slice(before!.timeline.length);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].type, "verification_failed");
+  assert.equal(added[0].ref, "pay_GOOD000001");
+  assert.equal(added[0].payment, undefined);
   assert.equal(razorpay.calls.fetchPayment, 0);
   assert.ok(logs.every((l) => !JSON.stringify(l).includes(KEY_SECRET)));
 });
@@ -412,16 +421,17 @@ test("a frontend 'success' callback alone cannot mark an order paid", async () =
   assert.equal(unreachable.state, "pending");
   assert.equal(orders.data.get(created.orderId)!.payment.status, "pending");
 
-  // Razorpay reports the payment only authorized → stays pending.
+  // Razorpay reports the payment only authorized → "authorized", not paid (customer still sees pending).
   razorpay.payments.set("pay_GHOST00001", payment({ id: "pay_GHOST00001", order_id: created.razorpayOrderId, amount: created.amountPaise, status: "authorized" }));
   assert.equal((await confirmOnlinePayment(input, deps)).state, "pending");
-  assert.equal(orders.data.get(created.orderId)!.payment.status, "pending");
+  assert.equal(orders.data.get(created.orderId)!.payment.status, "authorized");
 
   // Captured, but for a different amount → not paid; flagged for review.
   razorpay.payments.set("pay_GHOST00001", payment({ id: "pay_GHOST00001", order_id: created.razorpayOrderId, amount: 100 }));
   assert.equal((await confirmOnlinePayment(input, deps)).state, "pending");
   const o = orders.data.get(created.orderId)!;
-  assert.equal(o.payment.status, "pending");
+  assert.notEqual(o.payment.status, "paid");
+  assert.equal(o.status, "pending");
   assert.ok(o.timeline.some((t) => /Manual review/.test(t.note ?? "")));
 });
 
@@ -519,7 +529,8 @@ test("webhook: signed order.paid confirms the order (browser closed) and replays
   assert.equal(o.payment.status, "paid");
   assert.equal(o.status, "confirmed");
   assert.equal(o.timeline.filter((t) => t.payment === "paid").length, 1);
-  assert.match(o.timeline.at(-1)!.note ?? "", /webhook/);
+  assert.match(o.timeline.at(-1)!.note ?? "", /webhook/i);
+  assert.equal(o.timeline.at(-1)!.type, "webhook_processed");
 });
 
 test("webhook: wrong amount, unknown orders and unrelated events are ignored safely", async () => {

@@ -33,7 +33,21 @@ export type RazorpayPayment = {
   error_code?: string | null;
   error_description?: string | null;
   error_reason?: string | null;
+  /** Cumulative refunded amount in paise. */
+  amount_refunded?: number;
+  refund_status?: "partial" | "full" | null;
+  /** Unix seconds. */
+  created_at?: number;
   notes?: Record<string, string> | [];
+};
+
+export type RazorpayRefund = {
+  id: string;
+  entity: "refund";
+  payment_id: string;
+  amount: number;
+  currency?: string;
+  status: "pending" | "processed" | "failed";
 };
 
 export type CreateOrderParams = {
@@ -48,6 +62,8 @@ export type RazorpayApi = {
   createOrder(params: CreateOrderParams): Promise<RazorpayOrder>;
   fetchPayment(paymentId: string): Promise<RazorpayPayment>;
   fetchOrderPayments(razorpayOrderId: string): Promise<RazorpayPayment[]>;
+  /** Used to map refund webhooks (which carry no order entity) back to a store order via `receipt`. */
+  fetchOrder?(razorpayOrderId: string): Promise<RazorpayOrder>;
 };
 
 /** Razorpay API failure. Carries only Razorpay's public error code/description, never credentials. */
@@ -89,6 +105,7 @@ export function createRazorpayApi(cfg: { keyId: string; keySecret: string }, fet
     fetchPayment: async (paymentId) => call<RazorpayPayment>("GET", `/payments/${id(paymentId, "pay")}`),
     fetchOrderPayments: async (orderId) =>
       (await call<{ items: RazorpayPayment[] }>("GET", `/orders/${id(orderId, "order")}/payments`)).items ?? [],
+    fetchOrder: async (orderId) => call<RazorpayOrder>("GET", `/orders/${id(orderId, "order")}`),
   };
 }
 

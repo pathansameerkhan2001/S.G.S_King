@@ -20,6 +20,7 @@ import {
   loadRazorpayCheckout,
   openRazorpayCheckout,
   PaymentRequestError,
+  reportCheckoutOutcome,
   saveOnlineOrder,
   verifyPaymentRequest,
   type RazorpaySuccess,
@@ -145,6 +146,7 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
       return;
     }
     let failure: string | null = null;
+    let failedPaymentId: string | undefined;
     let succeeded = false;
     try {
       openRazorpayCheckout(session, {
@@ -154,9 +156,11 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
         },
         onFailure: (r) => {
           failure = r.error?.description || "Your payment could not be completed.";
+          failedPaymentId = r.error?.metadata?.payment_id;
         },
         onDismiss: () => {
           if (succeeded) return;
+          reportCheckoutOutcome(session.orderId, session.razorpayOrderId, failure ? "failed" : "dismissed", failedPaymentId);
           setPhase(failure ? { kind: "failed", session, message: failure } : { kind: "cancelled", session });
         },
       });

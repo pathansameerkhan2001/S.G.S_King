@@ -150,12 +150,12 @@ test("3, 5, 7: authorized → captured → order.paid updates the pending order 
   const rzp = "order_FLOWTEST001";
   seed(id, rzp);
 
-  // payment.authorized: payment id recorded, still pending (money not captured yet).
+  // payment.authorized: payment id recorded, "authorized" (money not captured yet; order still pending).
   const authorized = event("payment.authorized", paymentEntity({ id: "pay_FLOW000001", order_id: rzp, orderId: id, status: "authorized" }));
   assert.equal((await deliver(authorized)).status, 200);
   let o = table.get(id)!;
   assert.equal(o.status, "pending");
-  assert.equal(o.payment.status, "pending");
+  assert.equal(o.payment.status, "authorized");
   assert.equal(o.payment.razorpayPaymentId, "pay_FLOW000001");
   assert.equal((await deliver(authorized)).status, 200); // duplicate
   assert.equal(table.get(id)!.version, o.version);

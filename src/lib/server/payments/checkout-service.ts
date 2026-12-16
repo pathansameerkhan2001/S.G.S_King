@@ -2,15 +2,17 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
+import { isSettledPayment } from "@/lib/admin/payment-rules";
 import type { Order, OrderTimelineEntry } from "@/lib/admin/schemas";
 import type { CatalogItem } from "@/lib/catalog";
 import type { ConfirmPaymentResponse, CreateOnlineOrderResponse, OnlineOrderView, OnlinePaymentState } from "@/lib/payments/types";
 
 import { ConflictError } from "../repo/dynamo";
 import type { OrdersStore } from "../repo/orders";
-import { checkoutInput, confirmPaymentInput, statusQuery } from "./checkout-input";
+import { checkoutInput, checkoutReportInput, confirmPaymentInput, statusQuery } from "./checkout-input";
+import { applyGatewayPayment, applyRefundEvent, hasEventId, SYSTEM, type GatewayContext } from "./ledger";
 import { priceCart, PricingError, type DeliveryRules } from "./pricing";
-import { verifyPaymentSignature, verifyWebhookSignature, type RazorpayApi, type RazorpayPayment } from "./razorpay";
+import { verifyPaymentSignature, verifyWebhookSignature, type RazorpayApi, type RazorpayPayment, type RazorpayRefund } from "./razorpay";
 
 /**
  * Online checkout with Razorpay.
@@ -26,7 +28,8 @@ import { verifyPaymentSignature, verifyWebhookSignature, type RazorpayApi, type 
  *  4. getOnlinePaymentStatus – polling + reconciliation against the Razorpay API.
  *
  * Only (2) after API confirmation, (3), or (4) via the authenticated API can
- * set payment "paid". All transitions are idempotent and version-guarded.
+ * set payment "paid". All transitions are idempotent and version-guarded, and
+ * every change is appended to the order's audit timeline (see ./ledger.ts).
  */
 
 export type PaymentDeps = {
@@ -53,8 +56,6 @@ export class PaymentServiceError extends Error {
   }
 }
 
-const SYSTEM = "system";
-
 const defaultLog: NonNullable<PaymentDeps["log"]> = (level, message, meta) => {
   const line = `[payments] ${message}${meta ? ` ${JSON.stringify(meta)}` : ""}`;
   if (level === "error") console.error(line);
@@ -79,10 +80,11 @@ function zodFieldErrors(issues: { path: PropertyKey[]; message: string }[]) {
   return out;
 }
 
+/** Customer-facing state. Refunds happen later and don't invalidate the payment receipt. */
 export function paymentStateOf(order: Order): OnlinePaymentState {
-  if (order.payment.status === "paid") return "paid";
-  if (order.payment.status === "failed") return "failed";
-  return "pending";
+  if (isSettledPayment(order.payment.status)) return "paid";
+  if (order.payment.status === "failed" || order.payment.status === "cancelled") return "failed";
+  return "pending"; // pending / authorized
 }
 
 /**
@@ -91,7 +93,7 @@ export function paymentStateOf(order: Order): OnlinePaymentState {
  */
 export function toOrderView(order: Order): OnlineOrderView {
   const s = order.shipping;
-  const paid = order.payment.status === "paid";
+  const paid = isSettledPayment(order.payment.status);
   return {
     orderId: order.orderId,
     razorpayOrderId: order.payment.razorpayOrderId ?? "",
@@ -166,7 +168,17 @@ export async function createOnlineOrder(raw: unknown, deps: PaymentDeps): Promis
     },
     items: priced.items,
     totals: { subtotal: priced.subtotal, discount: 0, delivery: priced.delivery, total: priced.total },
-    timeline: [{ at, status: "pending", payment: "pending", note: "Awaiting online payment (Razorpay).", by: SYSTEM }],
+    timeline: [
+      { at, status: "pending", payment: "pending", type: "order_created", source: "system", note: "Order created at checkout; awaiting online payment.", by: SYSTEM },
+      {
+        at,
+        type: "payment_initiated",
+        source: "system",
+        ref: rzpOrder.id,
+        note: `Razorpay order ${rzpOrder.id} created for ₹${(priced.amountPaise / 100).toLocaleString("en-IN")}.`,
+        by: SYSTEM,
+      },
+    ],
   };
   await deps.orders.create(order);
   log(deps)("info", "online order created", { orderId, razorpayOrderId: rzpOrder.id, amountPaise: priced.amountPaise });
@@ -206,82 +218,37 @@ async function mutateOrder(orderId: string, change: (order: Order) => Order | nu
   throw new PaymentServiceError(503, "We're still confirming your payment. Please check again shortly.", "busy");
 }
 
-const withEntry = (order: Order, entry: Omit<OrderTimelineEntry, "by">): OrderTimelineEntry[] => [...(order.timeline ?? []), { ...entry, by: SYSTEM }];
-const hasNote = (order: Order, note: string) => (order.timeline ?? []).some((t) => t.note === note);
-
-/**
- * Applies a gateway-reported payment (fetched from the Razorpay API or
- * delivered by a signed webhook) to the stored order. Never trusts the browser.
- */
-async function settlePayment(orderId: string, payment: RazorpayPayment, source: "checkout" | "webhook" | "reconcile", deps: PaymentDeps): Promise<Order> {
+/** Applies authenticated gateway data through the ledger (idempotent, version-guarded). */
+async function settlePayment(orderId: string, payment: RazorpayPayment, ctx: Omit<GatewayContext, "at">, deps: PaymentDeps): Promise<Order> {
   return mutateOrder(
     orderId,
     (order) => {
       const p = order.payment;
       if (p.method !== "online" || !p.razorpayOrderId || payment.order_id !== p.razorpayOrderId) {
-        log(deps)("warn", "payment does not belong to order", { orderId, razorpayPaymentId: payment.id, source });
+        log(deps)("warn", "payment does not belong to order", { orderId, razorpayPaymentId: payment.id, source: ctx.source });
         throw new PaymentServiceError(400, "This payment does not match the order.", "order_mismatch");
       }
-      if (p.status === "paid" || p.status === "refunded") return null; // idempotent: never re-process
-
-      const at = nowIso(deps);
-      const amountOk = payment.amount === p.amountPaise && payment.currency === "INR";
-
-      if ((payment.status === "captured" || payment.status === "authorized") && !amountOk) {
-        const note = `Payment ${payment.id} amount/currency does not match the order. Manual review required; not marked paid.`;
-        log(deps)("error", "payment amount mismatch", { orderId, razorpayPaymentId: payment.id, source });
-        return hasNote(order, note) ? null : { ...order, timeline: withEntry(order, { at, note }) };
+      const next = applyGatewayPayment(order, payment, { ...ctx, at: nowIso(deps) });
+      if (next && next.payment.status !== p.status) {
+        log(deps)("info", `payment ${next.payment.status}`, { orderId, razorpayPaymentId: payment.id, source: ctx.source });
       }
-
-      if (payment.status === "captured") {
-        log(deps)("info", "payment verified", { orderId, razorpayPaymentId: payment.id, source });
-        return {
-          ...order,
-          status: order.status === "pending" ? "confirmed" : order.status,
-          payment: {
-            ...p,
-            status: "paid",
-            razorpayPaymentId: payment.id,
-            reference: payment.id,
-            paidAt: at,
-            ...(payment.method ? { razorpayMethod: payment.method.slice(0, 20) } : {}),
-            failureReason: undefined,
-          },
-          timeline: withEntry(order, {
-            at,
-            ...(order.status === "pending" ? { status: "confirmed" as const } : {}),
-            payment: "paid",
-            note: `Payment ${payment.id} verified (${source === "webhook" ? "Razorpay webhook" : source === "reconcile" ? "Razorpay API reconciliation" : "checkout"}).`,
-          }),
-        };
+      if (next?.timeline.some((t, i) => i >= (order.timeline ?? []).length && t.type === "amount_mismatch")) {
+        log(deps)("error", "payment amount mismatch", { orderId, razorpayPaymentId: payment.id, source: ctx.source });
       }
-
-      if (payment.status === "authorized") {
-        // Money is reserved but not captured yet (auto-capture off or in progress).
-        if (p.razorpayPaymentId === payment.id && p.status === "pending") return null;
-        return {
-          ...order,
-          payment: { ...p, status: "pending", razorpayPaymentId: payment.id, failureReason: undefined },
-          timeline: withEntry(order, { at, payment: "pending", note: `Payment ${payment.id} authorized; awaiting capture.` }),
-        };
-      }
-
-      if (payment.status === "failed") {
-        if (p.status === "failed" && p.razorpayPaymentId === payment.id) return null;
-        // A pending order only carries a payment id once a payment was authorized: don't regress it.
-        if (p.status === "pending" && p.razorpayPaymentId && p.razorpayPaymentId !== payment.id) return null;
-        const reason = [payment.error_code, payment.error_reason].filter(Boolean).join(" / ").slice(0, 120) || "failed";
-        return {
-          ...order,
-          payment: { ...p, status: "failed", razorpayPaymentId: payment.id, failureReason: reason },
-          timeline: withEntry(order, { at, payment: "failed", note: `Payment attempt ${payment.id} failed (${reason}). Customer may retry.` }),
-        };
-      }
-
-      return null; // created / refunded at gateway: no change here
+      return next;
     },
     deps,
   );
+}
+
+/** Reconciles every payment Razorpay has for the order (oldest first), recording each attempt. */
+async function reconcileFromGateway(order: Order, deps: PaymentDeps): Promise<Order> {
+  const payments = await deps.razorpay.fetchOrderPayments(order.payment.razorpayOrderId!);
+  let current = order;
+  for (const payment of [...payments].sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0))) {
+    current = await settlePayment(order.orderId, payment, { source: "reconcile" }, deps);
+  }
+  return current;
 }
 
 async function loadOnlineOrder(orderId: string, razorpayOrderId: string, deps: PaymentDeps) {
@@ -301,11 +268,12 @@ export async function confirmOnlinePayment(raw: unknown, deps: PaymentDeps): Pro
 
   if (!verifyPaymentSignature({ razorpayOrderId, razorpayPaymentId, signature }, deps.keySecret)) {
     log(deps)("warn", "invalid payment signature", { orderId });
+    await recordVerificationFailure(orderId, razorpayOrderId, razorpayPaymentId, deps);
     throw new PaymentServiceError(400, "We couldn't verify this payment. If money was deducted, it will be confirmed or refunded automatically.", "invalid_signature");
   }
 
   let order = await loadOnlineOrder(orderId, razorpayOrderId, deps);
-  if (order.payment.status === "paid") return { state: "paid", order: toOrderView(order) }; // duplicate callback
+  if (isSettledPayment(order.payment.status)) return { state: "paid", order: toOrderView(order) }; // duplicate callback
 
   let payment: RazorpayPayment;
   try {
@@ -315,7 +283,7 @@ export async function confirmOnlinePayment(raw: unknown, deps: PaymentDeps): Pro
     return { state: "pending", order: toOrderView(order), message: "Payment received. We're confirming it with the bank." };
   }
 
-  order = await settlePayment(orderId, payment, "checkout", deps);
+  order = await settlePayment(orderId, payment, { source: "checkout" }, deps);
   const state = paymentStateOf(order);
   return {
     state,
@@ -331,11 +299,9 @@ export async function getOnlinePaymentStatus(raw: unknown, deps: PaymentDeps): P
   if (!parsed.success) throw new PaymentServiceError(400, "Invalid order reference.", "invalid_input");
   let order = await loadOnlineOrder(parsed.data.orderId, parsed.data.razorpayOrderId, deps);
 
-  if (order.payment.status !== "paid") {
+  if (!isSettledPayment(order.payment.status)) {
     try {
-      const payments = await deps.razorpay.fetchOrderPayments(parsed.data.razorpayOrderId);
-      const best = payments.find((p) => p.status === "captured") ?? payments.find((p) => p.status === "authorized");
-      if (best) order = await settlePayment(order.orderId, best, "reconcile", deps);
+      order = await reconcileFromGateway(order, deps);
     } catch (e) {
       if (e instanceof PaymentServiceError) throw e;
       log(deps)("warn", "reconciliation failed", { orderId: order.orderId, error: (e as Error).name });
@@ -351,18 +317,23 @@ type WebhookEvent = {
   payload?: {
     payment?: { entity?: RazorpayPayment };
     order?: { entity?: { id?: string; receipt?: string; notes?: Record<string, string> | [] } };
+    refund?: { entity?: RazorpayRefund };
   };
 };
 
 const noteOf = (notes: Record<string, string> | [] | undefined, key: string) =>
   notes && !Array.isArray(notes) && typeof notes[key] === "string" ? notes[key] : undefined;
 
-const HANDLED_EVENTS = new Set(["payment.captured", "order.paid", "payment.authorized", "payment.failed"]);
+const PAYMENT_EVENTS = new Set(["payment.captured", "order.paid", "payment.authorized", "payment.failed"]);
+const REFUND_EVENTS = new Set(["refund.created", "refund.processed", "refund.failed"]);
+const ORDER_ID_RE = /^SGS-[A-Z0-9-]{6,40}$/;
+const EVENT_ID_RE = /^[A-Za-z0-9_-]{6,80}$/;
 
 export async function handleRazorpayWebhook(
   rawBody: string,
   signature: string | null,
   deps: PaymentDeps,
+  eventIdHeader?: string | null,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   if (!deps.webhookSecret) {
     log(deps)("error", "webhook received but RAZORPAY_WEBHOOK_SECRET is not set");
@@ -379,27 +350,151 @@ export async function handleRazorpayWebhook(
   } catch {
     return { status: 400, body: { error: "Invalid payload" } };
   }
-  if (!event.event || !HANDLED_EVENTS.has(event.event)) return { status: 200, body: { ok: true, ignored: true } };
+  const name = event.event;
+  if (!name || (!PAYMENT_EVENTS.has(name) && !REFUND_EVENTS.has(name))) return { status: 200, body: { ok: true, ignored: true } };
+  const eventId = eventIdHeader && EVENT_ID_RE.test(eventIdHeader) ? eventIdHeader : undefined;
 
   const payment = event.payload?.payment?.entity;
+  const refund = event.payload?.refund?.entity;
   const rzpOrder = event.payload?.order?.entity;
-  const orderId = rzpOrder?.receipt ?? noteOf(payment?.notes, "sgs_order_id") ?? noteOf(rzpOrder?.notes, "sgs_order_id");
-  if (!payment?.id || !payment.order_id || !orderId || !/^SGS-[A-Z0-9-]{6,40}$/.test(orderId)) {
-    log(deps)("warn", "webhook event without a matching store order", { event: event.event });
+  const razorpayOrderId = payment?.order_id ?? rzpOrder?.id;
+
+  let orderId = rzpOrder?.receipt ?? noteOf(payment?.notes, "sgs_order_id") ?? noteOf(rzpOrder?.notes, "sgs_order_id");
+  if (!orderId && razorpayOrderId && deps.razorpay.fetchOrder) {
+    // Refund events carry no order entity: ask Razorpay which store order this is (receipt = our order id).
+    try {
+      orderId = (await deps.razorpay.fetchOrder(razorpayOrderId)).receipt;
+    } catch (e) {
+      log(deps)("warn", "webhook order lookup failed", { event: name, error: (e as Error).name });
+      return { status: 503, body: { error: "Order lookup failed" } }; // let Razorpay retry
+    }
+  }
+  if (!razorpayOrderId || !orderId || !ORDER_ID_RE.test(orderId) || (PAYMENT_EVENTS.has(name) && !payment?.id) || (REFUND_EVENTS.has(name) && !refund?.id)) {
+    log(deps)("warn", "webhook event without a matching store order", { event: name });
     return { status: 200, body: { ok: true, ignored: true } };
   }
 
   const order = await deps.orders.get(orderId);
-  if (!order || order.payment.razorpayOrderId !== payment.order_id) {
-    log(deps)("warn", "webhook for unknown order", { event: event.event, orderId });
+  if (!order || order.payment.razorpayOrderId !== razorpayOrderId) {
+    log(deps)("warn", "webhook for unknown order", { event: name, orderId });
     return { status: 200, body: { ok: true, ignored: true } };
+  }
+  if (eventId && hasEventId(order, eventId)) {
+    log(deps)("info", "duplicate webhook delivery ignored", { event: name, orderId });
+    return { status: 200, body: { ok: true, duplicate: true } };
   }
 
   try {
-    await settlePayment(orderId, payment, "webhook", deps);
+    if (REFUND_EVENTS.has(name)) {
+      await mutateOrder(orderId, (o) => applyRefundEvent(o, refund!, payment, { source: "webhook", at: nowIso(deps), eventId, eventName: name }), deps);
+    } else {
+      await settlePayment(orderId, payment!, { source: "webhook", eventId, eventName: name }, deps);
+    }
   } catch (e) {
     if (e instanceof PaymentServiceError && e.status < 500) return { status: 200, body: { ok: true, ignored: true } };
     throw e; // storage failure → 5xx so Razorpay retries
   }
   return { status: 200, body: { ok: true } };
+}
+
+// ---------------------------------------------------------------- 5. audit helpers
+
+/** Records a failed signature check once per payment id (best effort, never blocks the response). */
+async function recordVerificationFailure(orderId: string, razorpayOrderId: string, razorpayPaymentId: string, deps: PaymentDeps) {
+  try {
+    await mutateOrder(
+      orderId,
+      (order) => {
+        if (order.payment.razorpayOrderId !== razorpayOrderId) return null;
+        if ((order.timeline ?? []).some((t) => t.type === "verification_failed" && t.ref === razorpayPaymentId)) return null;
+        const entry: OrderTimelineEntry = {
+          at: nowIso(deps),
+          by: SYSTEM,
+          source: "checkout",
+          type: "verification_failed",
+          ref: razorpayPaymentId,
+          note: `Checkout callback for ${razorpayPaymentId} had an invalid signature; ignored (not marked paid).`,
+        };
+        return { ...order, timeline: [...(order.timeline ?? []), entry] };
+      },
+      deps,
+    );
+  } catch {
+    // unknown order or storage hiccup: the 400 response is what matters
+  }
+}
+
+const MAX_CUSTOMER_REPORTS = 20;
+
+/**
+ * Browser report that the customer closed the Razorpay window or a payment
+ * attempt failed. Never changes the payment status by itself: a reported
+ * payment id is fetched from Razorpay and applied only as Razorpay reports it.
+ */
+export async function recordCheckoutReport(raw: unknown, deps: PaymentDeps): Promise<{ ok: true }> {
+  const parsed = checkoutReportInput.safeParse(raw);
+  if (!parsed.success) throw new PaymentServiceError(400, "Invalid report.", "invalid_input");
+  const { orderId, razorpayOrderId, outcome, razorpayPaymentId } = parsed.data;
+  const order = await loadOnlineOrder(orderId, razorpayOrderId, deps);
+  if (isSettledPayment(order.payment.status)) return { ok: true };
+
+  if (razorpayPaymentId) {
+    try {
+      const payment = await deps.razorpay.fetchPayment(razorpayPaymentId);
+      if (payment.order_id === razorpayOrderId) await settlePayment(orderId, payment, { source: "reconcile" }, deps);
+    } catch (e) {
+      if (e instanceof PaymentServiceError) throw e;
+      log(deps)("warn", "reported payment fetch failed", { orderId, error: (e as Error).name });
+    }
+  }
+  if (outcome === "dismissed") {
+    await mutateOrder(
+      orderId,
+      (o) => {
+        if (isSettledPayment(o.payment.status)) return null;
+        if ((o.timeline ?? []).filter((t) => t.source === "customer").length >= MAX_CUSTOMER_REPORTS) return null;
+        const entry: OrderTimelineEntry = {
+          at: nowIso(deps),
+          by: "customer",
+          source: "customer",
+          type: "checkout_dismissed",
+          note: "Customer closed the Razorpay payment window without completing payment (reported by browser).",
+        };
+        return { ...o, timeline: [...(o.timeline ?? []), entry] };
+      },
+      deps,
+    );
+  }
+  return { ok: true };
+}
+
+/** Admin "Verify with Razorpay": reconciles every attempt and records who asked. */
+export async function reconcileOnlineOrder(orderId: string, by: string, deps: PaymentDeps): Promise<{ before: Order["payment"]["status"]; after: Order["payment"]["status"] }> {
+  const order = await deps.orders.get(orderId);
+  if (!order) throw new PaymentServiceError(404, "Order not found.", "not_found");
+  if (order.payment.gateway !== "razorpay" || !order.payment.razorpayOrderId) {
+    throw new PaymentServiceError(400, "This order has no Razorpay payment to verify.", "not_online");
+  }
+  const before = order.payment.status;
+  const updated = await reconcileFromGateway(order, deps);
+  const attempts = updated.payment.attempts?.length ?? 0;
+  await mutateOrder(
+    orderId,
+    (o) => ({
+      ...o,
+      timeline: [
+        ...(o.timeline ?? []),
+        {
+          at: nowIso(deps),
+          by,
+          source: "admin",
+          type: "admin_action",
+          ref: o.payment.razorpayOrderId,
+          note: `Verified with Razorpay: payment ${before === o.payment.status ? `unchanged (${o.payment.status})` : `${before} → ${o.payment.status}`}; ${attempts} attempt${attempts === 1 ? "" : "s"} on record.`,
+        },
+      ],
+    }),
+    deps,
+  );
+  return { before, after: updated.payment.status };
 }

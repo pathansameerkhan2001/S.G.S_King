@@ -118,6 +118,21 @@ export const paymentStatusRequest = (orderId: string, razorpayOrderId: string) =
     `/api/payments/razorpay/status?orderId=${encodeURIComponent(orderId)}&razorpayOrderId=${encodeURIComponent(razorpayOrderId)}`,
   );
 
+/**
+ * Fire-and-forget audit report when the Razorpay window closes without success.
+ * The server only records it; it never changes the payment status.
+ */
+export function reportCheckoutOutcome(orderId: string, razorpayOrderId: string, outcome: "dismissed" | "failed", razorpayPaymentId?: string) {
+  const id = razorpayPaymentId && /^pay_[A-Za-z0-9]{6,40}$/.test(razorpayPaymentId) ? razorpayPaymentId : undefined;
+  void fetch("/api/payments/razorpay/report", {
+    method: "POST",
+    keepalive: true,
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, razorpayOrderId, outcome, ...(id ? { razorpayPaymentId: id } : {}) }),
+  }).catch(() => undefined);
+}
+
 // ---------------------------------------------------------------- hand-off to the confirmation page
 
 export type StoredOnlineOrder = { orderId: string; razorpayOrderId: string; state: OnlinePaymentState; order?: OnlineOrderView; message?: string };

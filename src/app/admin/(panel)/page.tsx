@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { paymentTone, statusTone } from "@/components/admin/orderTones";
 import { AdminLoading, AdminPageHeader, Badge, Card, EmptyState, ErrorState, formatDate, formatInr } from "@/components/admin/ui";
+import { paymentStatusLabels } from "@/lib/admin/schemas";
 import { requireAdmin } from "@/lib/server/auth";
 import { missingConfig } from "@/lib/server/env";
 import { load } from "@/lib/server/load";
@@ -50,8 +51,11 @@ async function DashboardContent() {
       ) : (
         (() => {
           const { orders, products, categories, combos, since } = res.data;
-          const live = orders.filter((o) => o.status !== "cancelled");
-          const pending = orders.filter((o) => o.status === "pending" || o.status === "confirmed").length;
+          // Online orders count only once Razorpay payment is captured (unpaid attempts and refunds excluded).
+          const live = orders.filter(
+            (o) => o.status !== "cancelled" && (o.payment.method !== "online" || o.payment.status === "paid" || o.payment.status === "refund_pending"),
+          );
+          const pending = live.filter((o) => o.status === "pending" || o.status === "confirmed").length;
           const completed = orders.filter((o) => o.status === "delivered").length;
           const revenue = live.reduce((n, o) => n + o.totals.total, 0);
           const last30 = live.filter((o) => new Date(o.createdAt).getTime() >= since);
@@ -84,7 +88,7 @@ async function DashboardContent() {
                           <Link href={`/admin/orders/${encodeURIComponent(o.orderId)}`} className="font-mono text-xs font-semibold text-burgundy hover:underline">{o.orderId}</Link>
                           <span className="text-xs text-umber">{formatDate(o.createdAt)}</span>
                           <span>{formatInr(o.totals.total)}</span>
-                          <span className="flex gap-1"><Badge tone={statusTone(o.status)}>{cap(o.status)}</Badge><Badge tone={paymentTone(o.payment.status)}>{cap(o.payment.status)}</Badge></span>
+                          <span className="flex gap-1"><Badge tone={statusTone(o.status)}>{cap(o.status)}</Badge><Badge tone={paymentTone(o.payment.status)}>{paymentStatusLabels[o.payment.status] ?? o.payment.status}</Badge></span>
                         </li>
                       ))}
                     </ul>

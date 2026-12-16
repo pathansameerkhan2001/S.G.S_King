@@ -23,6 +23,7 @@ import type { HeroSlide, HeroSliderConfig } from "@/lib/admin/schemas";
 import { resolveStorefrontHeroSlides, type ResolvedHeroSlide } from "@/lib/storefront/cms";
 
 import { FieldError, FormMessage, initialActionState, inputClass, labelClass, SubmitButton, Toggle, type ActionState } from "./forms";
+import { HeroVideoEditor } from "./HeroVideoEditor";
 import { ImagePicker, type LibraryImage } from "./ImagePicker";
 import { Badge, Card, dangerButton, secondaryButton } from "./ui";
 
@@ -188,12 +189,14 @@ export function HeroForm({
   etag,
   library,
   previews,
+  maxVideoBytes,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   initial: HeroSliderConfig;
   etag: string | null;
   library: LibraryImage[];
   previews: Record<string, string>;
+  maxVideoBytes: number;
 }) {
   const [state, formAction, pending] = useActionState(action, initialActionState);
   const [slider, setSlider] = useState<HeroSliderConfig>(initial);
@@ -287,7 +290,7 @@ export function HeroForm({
               {dirty && <Badge tone="warn">Unsaved changes</Badge>}
             </div>
             <p className="font-sans text-xs text-umber">
-              Image-only showcase. Test published output or preview all slides including drafts before publishing.
+              Image slides (shown when the hero video is off or unavailable). Preview published output or all slides including drafts.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -355,6 +358,18 @@ export function HeroForm({
         }}
         className="space-y-5"
       >
+        <HeroVideoEditor
+          value={slider.video}
+          onChange={(video) => setSlider((prev) => ({ ...prev, video }))}
+          library={library}
+          previews={previewUrls}
+          onPreviewUrl={registerPreviewUrl}
+          state={state}
+          maxVideoBytes={maxVideoBytes}
+          fallbackPoster={resolveStorefrontHeroSlides({ ...slider, enabled: true }, resolvePreviewUrl)[0]?.desktopSrc ?? ""}
+          sliderEnabled={slider.enabled}
+        />
+
         {/* Slider Behavior Settings */}
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -634,7 +649,7 @@ export function HeroForm({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <SubmitButton pending={pending}>Save &amp; apply Hero Slider</SubmitButton>
+          <SubmitButton pending={pending}>Save &amp; apply hero</SubmitButton>
           {dirty && (
             <button type="button" onClick={() => setSlider(initial)} className={secondaryButton}>
               <RotateCcw aria-hidden="true" className="size-4" />

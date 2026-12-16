@@ -22,6 +22,8 @@ type ImagePickerProps = {
   confirmRemove?: boolean;
   helpText?: string;
   onPreviewUrl?: (key: string, url: string) => void;
+  /** Rejects larger files before uploading (the server enforces its own limit too). */
+  maxBytes?: number;
 };
 
 const inferKind = (item: Pick<LibraryImage, "key" | "kind">): MediaKind =>
@@ -40,6 +42,7 @@ export function ImagePicker({
   confirmRemove = false,
   helpText,
   onPreviewUrl,
+  maxBytes,
 }: ImagePickerProps) {
   const [previews, setPreviews] = useState(initialPreviews);
   const [library, setLibrary] = useState(initialLibrary);
@@ -59,7 +62,13 @@ export function ImagePicker({
     setError(null);
     setUploading(true);
     const added: string[] = [];
-    for (const file of Array.from(files).slice(0, max - value.length)) {
+    // Single-item pickers replace the current item, so they always accept one file.
+    const slots = max === 1 ? 1 : max - value.length;
+    for (const file of Array.from(files).slice(0, slots)) {
+      if (maxBytes && file.size > maxBytes) {
+        setError(`${file.name} is ${(file.size / 1048576).toFixed(1)} MB; the limit is ${Math.round(maxBytes / 1048576)} MB. Please compress it and try again.`);
+        continue;
+      }
       const body = new FormData();
       body.set("file", file);
       body.set("folder", folder);
@@ -197,7 +206,7 @@ export function ImagePicker({
           ) : (
             <ImagePlus aria-hidden="true" className="size-4" />
           )}
-          {uploading ? "Uploading…" : isVideo ? "Upload video" : max === 1 && value.length === 1 ? "Replace image" : "Upload images"}
+          {uploading ? "Uploading…" : isVideo ? (max === 1 && value.length === 1 ? "Replace video" : "Upload video") : max === 1 && value.length === 1 ? "Replace image" : "Upload images"}
           <input
             ref={fileRef}
             type="file"

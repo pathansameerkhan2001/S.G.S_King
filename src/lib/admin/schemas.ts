@@ -157,7 +157,20 @@ export type Combo = ComboInput & { comboId: string; createdAt: string; updatedAt
 
 // ---------------------------------------------------------------- orders
 export const orderStatuses = ["pending", "confirmed", "packed", "shipped", "delivered", "cancelled"] as const;
-export const paymentStatuses = ["pending", "paid", "failed", "refunded"] as const;
+/**
+ * Payment lifecycle (independent of the order/fulfilment status):
+ * pending → authorized → paid (captured) → refund_pending → refunded; failed / cancelled when unpaid.
+ */
+export const paymentStatuses = ["pending", "authorized", "paid", "failed", "refund_pending", "refunded", "cancelled"] as const;
+export const paymentStatusLabels: Record<(typeof paymentStatuses)[number], string> = {
+  pending: "Pending",
+  authorized: "Authorized",
+  paid: "Paid / Captured",
+  failed: "Failed",
+  refund_pending: "Refund Pending",
+  refunded: "Refunded",
+  cancelled: "Cancelled",
+};
 export type OrderStatus = (typeof orderStatuses)[number];
 export type PaymentStatus = (typeof paymentStatuses)[number];
 
@@ -176,7 +189,56 @@ export type OrderItem = {
   mrp?: number;
   lineTotal: number;
 };
-export type OrderTimelineEntry = { at: string; status?: OrderStatus; payment?: PaymentStatus; note?: string; by?: string };
+/** Audit-trail event types. Entries without a type are legacy notes (written before typed events). */
+export const orderEventTypes = [
+  "order_created",
+  "payment_initiated",
+  "payment_authorized",
+  "payment_captured",
+  "payment_failed",
+  "payment_verified",
+  "verification_failed",
+  "checkout_dismissed",
+  "webhook_processed",
+  "refund_initiated",
+  "refund_completed",
+  "refund_failed",
+  "amount_mismatch",
+  "order_status_updated",
+  "admin_action",
+] as const;
+export type OrderEventType = (typeof orderEventTypes)[number];
+export type OrderEventSource = "checkout" | "webhook" | "reconcile" | "admin" | "system" | "customer";
+/**
+ * One append-only audit entry. Never edited or removed after it is written.
+ * `eventId` holds the Razorpay webhook event id (x-razorpay-event-id) for idempotency.
+ */
+export type OrderTimelineEntry = {
+  at: string;
+  status?: OrderStatus;
+  payment?: PaymentStatus;
+  note?: string;
+  by?: string;
+  type?: OrderEventType;
+  source?: OrderEventSource;
+  /** Related reference: Razorpay order / payment / refund id. */
+  ref?: string;
+  /** Gateway failure code / reason, where provided. */
+  reason?: string;
+  eventId?: string;
+};
+/** One Razorpay payment attempt on an order (a retry creates a new attempt). No card/UPI details. */
+export type PaymentAttempt = {
+  paymentId: string;
+  status: "created" | "authorized" | "captured" | "failed" | "refunded";
+  method?: string;
+  amountPaise: number;
+  errorCode?: string;
+  errorReason?: string;
+  firstSeenAt: string;
+  updatedAt: string;
+};
+export type PaymentRefund = { refundId: string; amountPaise: number; status: "pending" | "processed" | "failed"; updatedAt: string };
 /** Online-payment gateway details (set only by the server, never from browser input). */
 export type OrderGatewayPayment = {
   gateway?: "razorpay";
@@ -190,6 +252,11 @@ export type OrderGatewayPayment = {
   razorpayMethod?: string;
   /** Last gateway-reported failure, for support (no card/UPI details). */
   failureReason?: string;
+  /** Every Razorpay payment attempt seen for this order, oldest first. */
+  attempts?: PaymentAttempt[];
+  /** Total refunded so far, in paise (from Razorpay). */
+  refundedPaise?: number;
+  refunds?: PaymentRefund[];
 };
 export type Order = {
   orderId: string;
@@ -299,11 +366,60 @@ export const heroSlideInput = z
   });
 export type HeroSlide = z.infer<typeof heroSlideInput>;
 
+const emptyToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
+
+/** Direct https link to an .mp4 / .webm file (no page links such as YouTube, no credentials in the URL). */
+export const heroVideoUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === "https:" && !u.username && !u.password && /\.(mp4|webm)$/i.test(u.pathname);
+    } catch {
+      return false;
+    }
+  }, "Enter a direct https:// link to an .mp4 or .webm file (YouTube/Vimeo page links are not supported)");
+
+/**
+ * Optional homepage hero video. When enabled and playable it replaces the image
+ * slider; the slider (or the built-in hero photo) remains the fallback and the
+ * poster image is shown until the video plays or if it fails to load.
+ */
+export const heroVideoInput = z
+  .object({
+    enabled: z.boolean().default(false),
+    source: z.enum(["upload", "url"]).default("upload"),
+    desktopVideoKey: z.preprocess(emptyToUndefined, videoMediaKey.optional()),
+    mobileVideoKey: z.preprocess(emptyToUndefined, videoMediaKey.optional()),
+    desktopVideoUrl: z.preprocess(emptyToUndefined, heroVideoUrl.optional()),
+    mobileVideoUrl: z.preprocess(emptyToUndefined, heroVideoUrl.optional()),
+    posterKey: z.preprocess(emptyToUndefined, imageMediaKey.optional()),
+    mobilePosterKey: z.preprocess(emptyToUndefined, imageMediaKey.optional()),
+    heading: text(120).default(""),
+    subtitle: text(300).default(""),
+    ctaLabel: optionalText(50),
+    ctaHref: optionalSafeHref,
+  })
+  .superRefine((v, ctx) => {
+    if (v.enabled && v.source === "upload" && !v.desktopVideoKey) {
+      ctx.addIssue({ code: "custom", path: ["desktopVideoKey"], message: "Upload or select the hero video" });
+    }
+    if (v.enabled && v.source === "url" && !v.desktopVideoUrl) {
+      ctx.addIssue({ code: "custom", path: ["desktopVideoUrl"], message: "Enter the hero video URL" });
+    }
+    if (v.ctaLabel && !v.ctaHref) ctx.addIssue({ code: "custom", path: ["ctaHref"], message: "Enter a link for the button" });
+    if (v.ctaHref && !v.ctaLabel) ctx.addIssue({ code: "custom", path: ["ctaLabel"], message: "Enter the button text" });
+  });
+export type HeroVideoConfig = z.infer<typeof heroVideoInput>;
+
 export const heroSliderInput = z.object({
   enabled: z.boolean().default(true),
   autoplaySeconds: z.coerce.number().int().min(3).max(15).default(5),
   transitionStyle: z.enum(["fade", "slide"]).default("fade"),
   slides: z.array(heroSlideInput).max(12).default([]),
+  video: heroVideoInput.optional(),
 });
 export type HeroSliderConfig = z.infer<typeof heroSliderInput>;
 

@@ -3,6 +3,7 @@ import type {
   AnnouncementBarConfig,
   HeroConfig,
   HeroSliderConfig,
+  HeroVideoConfig,
   HomepageConfig,
   LegacyHeroConfig,
   StoreSettings,
@@ -251,6 +252,72 @@ export function resolveHeroSliderConfig(homepage?: HomepageConfig | null): HeroS
     autoplaySeconds: Math.min(15, Math.max(3, Number(raw.autoplaySeconds) || 5)),
     transitionStyle: raw.transitionStyle === "slide" ? "slide" : "fade",
     slides,
+    ...(raw.video ? { video: { ...DEFAULT_HERO_VIDEO_CONFIG, ...raw.video } } : {}),
+  };
+}
+
+export const DEFAULT_HERO_VIDEO_CONFIG: HeroVideoConfig = {
+  enabled: false,
+  source: "upload",
+  heading: "",
+  subtitle: "",
+};
+
+export type ResolvedHeroVideo = {
+  desktop: { src: string; type?: "video/mp4" | "video/webm" };
+  mobile: { src: string; type?: "video/mp4" | "video/webm" };
+  desktopPoster: string;
+  mobilePoster: string;
+  heading: string;
+  subtitle: string;
+  cta?: { label: string; href: string };
+};
+
+const urlMimeType = (url: string) => {
+  try {
+    return videoMimeType(new URL(url).pathname);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Resolves the hero video when it is enabled and has a playable source;
+ * otherwise null (the homepage then shows the image slider). Posters fall back
+ * to the first live slide image, then the built-in hero photo.
+ */
+export function resolveStorefrontHeroVideo(
+  config: HeroSliderConfig,
+  resolveUrl: (key?: string) => string | undefined = storefrontMediaUrl,
+): ResolvedHeroVideo | null {
+  const v = config.video;
+  if (!config.enabled || !v?.enabled) return null;
+
+  const pick = (key?: string, url?: string) =>
+    v.source === "url"
+      ? url
+        ? { src: url, type: urlMimeType(url) }
+        : undefined
+      : key && resolveUrl(key)
+        ? { src: resolveUrl(key)!, type: videoMimeType(key) }
+        : undefined;
+  const desktop = pick(v.desktopVideoKey, v.desktopVideoUrl);
+  if (!desktop) return null;
+  const mobile = pick(v.mobileVideoKey, v.mobileVideoUrl) ?? desktop;
+
+  const slides = resolveStorefrontHeroSlides(config, resolveUrl);
+  const firstSlide = slides[0];
+  const desktopPoster = resolveUrl(v.posterKey) ?? firstSlide?.desktopSrc ?? assets.hero.src;
+  const mobilePoster = resolveUrl(v.mobilePosterKey) ?? resolveUrl(v.posterKey) ?? firstSlide?.mobileSrc ?? desktopPoster;
+
+  return {
+    desktop,
+    mobile,
+    desktopPoster,
+    mobilePoster,
+    heading: v.heading?.trim() ?? "",
+    subtitle: v.subtitle?.trim() ?? "",
+    ...(v.ctaLabel && v.ctaHref ? { cta: { label: v.ctaLabel, href: v.ctaHref } } : {}),
   };
 }
 

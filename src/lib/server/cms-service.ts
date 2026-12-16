@@ -128,10 +128,25 @@ export async function saveHeroSliderWithDeps(
         }
       }
     }
+    const video = parsed.data.video;
+    if (video) {
+      const checks: [keyof typeof video, string, "image" | "video"][] = [
+        ["desktopVideoKey", "Hero video", "video"],
+        ["mobileVideoKey", "Mobile hero video", "video"],
+        ["posterKey", "Video poster image", "image"],
+        ["mobilePosterKey", "Mobile poster image", "image"],
+      ];
+      for (const [field, label, kind] of checks) {
+        const key = video[field];
+        if (typeof key === "string" && !(await deps.verifyMedia(key, kind))) {
+          mediaErrors[`video.${field}`] = `${label} is missing from S3 or invalid.`;
+        }
+      }
+    }
     if (Object.keys(mediaErrors).length > 0) {
       return {
         saved: false,
-        state: { ok: false, errors: mediaErrors, message: "One or more slide images could not be verified in S3." },
+        state: { ok: false, errors: mediaErrors, message: "One or more hero media files could not be verified in S3." },
       };
     }
 
@@ -149,6 +164,17 @@ export async function saveHeroSliderWithDeps(
         ...slide,
         displayOrder: index,
       })),
+      ...(video
+        ? {
+            // Keep only the fields of the chosen source, so a stale upload/URL can't resurface.
+            video: {
+              ...video,
+              ...(video.source === "url"
+                ? { desktopVideoKey: undefined, mobileVideoKey: undefined }
+                : { desktopVideoUrl: undefined, mobileVideoUrl: undefined }),
+            },
+          }
+        : {}),
     };
 
     const base: HomepageConfig = current.data ?? DEFAULT_HOMEPAGE_CONFIG;

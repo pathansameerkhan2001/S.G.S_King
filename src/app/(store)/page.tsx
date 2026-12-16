@@ -1,4 +1,5 @@
 import { BestSellersSection } from "@/components/home/best-sellers/BestSellersSection";
+import { CategoryShowcaseSection } from "@/components/home/category-showcase/CategoryShowcaseSection";
 import { CollectionsSection } from "@/components/home/collections/CollectionsSection";
 import { ComboProductsSection } from "@/components/home/combos/ComboProductsSection";
 import { HeroSection } from "@/components/home/hero/HeroSection";
@@ -15,6 +16,7 @@ export default function HomePage() {
       <BestSellersSection />
       <ComboProductsSection />
       <SweetsSection />
+      <CategoryShowcaseSection id="millet" categorySlug="millet-nutrition-powders" eyebrow="Wholesome Nutrition" />
       <TestimonialsSection />
     </>
   );

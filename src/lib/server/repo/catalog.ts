@@ -21,6 +21,8 @@ import {
   getStaticStorefrontComboInputs,
   getStaticStorefrontProductInputs,
 } from "@/lib/admin/static-catalog-seed";
+import { manualPaymentChangeError } from "@/lib/admin/payment-rules";
+import { paymentStatusLabels } from "@/lib/admin/schemas";
 import { catalogProducts } from "@/lib/catalog";
 
 import { tables } from "../aws";
@@ -263,20 +265,40 @@ export async function updateOrder(
 ) {
   const existing = await getOrder(orderId);
   if (!existing) throw new ConflictError("This order no longer exists.");
-  const entry: OrderTimelineEntry = { at: now(), by };
-  if (patch.status !== existing.status) entry.status = patch.status;
-  if (patch.paymentStatus !== existing.payment.status) entry.payment = patch.paymentStatus;
-  if (patch.note) entry.note = patch.note;
-  const changed = entry.status || entry.payment || entry.note || patch.paymentReference !== existing.payment.reference;
-  if (!changed) return;
+  if (patch.paymentStatus !== existing.payment.status) {
+    const err = manualPaymentChangeError(existing, patch.paymentStatus);
+    if (err) throw new ConflictError(err);
+  }
+  // Razorpay orders keep the gateway payment id as their reference; it is not editable.
+  const reference = existing.payment.gateway === "razorpay" ? existing.payment.reference : patch.paymentReference;
+  const at = now();
+  const entries: OrderTimelineEntry[] = [];
+  if (patch.status !== existing.status) {
+    entries.push({ at, by, source: "admin", type: "order_status_updated", status: patch.status, note: `Order status changed from ${existing.status} to ${patch.status}.` });
+  }
+  if (patch.paymentStatus !== existing.payment.status) {
+    entries.push({
+      at,
+      by,
+      source: "admin",
+      type: patch.paymentStatus === "refund_pending" ? "refund_initiated" : patch.paymentStatus === "refunded" ? "refund_completed" : "admin_action",
+      payment: patch.paymentStatus,
+      note: `Payment status set manually: ${paymentStatusLabels[existing.payment.status]} → ${paymentStatusLabels[patch.paymentStatus]}.`,
+    });
+  }
+  if (reference !== existing.payment.reference) {
+    entries.push({ at, by, source: "admin", type: "admin_action", ref: reference, note: `Payment reference ${reference ? `set to ${reference}` : "cleared"}.` });
+  }
+  if (patch.note) entries.push({ at, by, source: "admin", type: "admin_action", note: patch.note });
+  if (entries.length === 0) return;
   await replaceItem(
     tables().orders,
     "orderId",
     {
       ...existing,
       status: patch.status,
-      payment: { ...existing.payment, status: patch.paymentStatus, reference: patch.paymentReference },
-      timeline: [...(existing.timeline ?? []), entry],
+      payment: { ...existing.payment, status: patch.paymentStatus, reference },
+      timeline: [...(existing.timeline ?? []), ...entries],
       updatedAt: now(),
       version: existing.version,
     },
