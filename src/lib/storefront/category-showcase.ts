@@ -4,8 +4,11 @@ import type { CatalogItem } from "@/lib/catalog";
 import type { StorefrontCategoryView } from "@/lib/storefront/catalog-merge";
 
 export type CategoryShowcase = {
+  /** First live category (used for single-category sections). */
   category: StorefrontCategoryView;
-  /** Live catalogue items in the category, in Admin display order. */
+  /** All requested categories that are live, in the requested order. */
+  categories: StorefrontCategoryView[];
+  /** Live catalogue items, grouped by category in the requested order, then Admin display order. No duplicates. */
   items: CatalogItem[];
   /** The same items shaped for the homepage product cards. */
   cards: SweetProduct[];
@@ -30,18 +33,28 @@ export function toShowcaseCard(item: CatalogItem): SweetProduct {
 }
 
 /**
- * Picks one category and its products from the storefront catalogue (which
- * already contains only published, visible items). Returns null when the
- * category itself is not live, so the homepage section is omitted.
+ * Picks one or more categories and their products from the storefront
+ * catalogue (which already contains only published, visible items). Returns
+ * null when none of the categories is live, so the homepage section is omitted.
  */
 export function selectCategoryShowcase(
   catalog: { products: CatalogItem[]; categories: StorefrontCategoryView[] },
-  categorySlug: string,
+  categorySlugs: string | readonly string[],
 ): CategoryShowcase | null {
-  const category = catalog.categories.find((c) => c.slug === categorySlug);
-  if (!category) return null;
-  const items = catalog.products
-    .filter((p) => p.categorySlug === categorySlug && p.variants.length > 0)
-    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
-  return { category, items, cards: items.map(toShowcaseCard) };
+  const slugs = [...new Set(typeof categorySlugs === "string" ? [categorySlugs] : categorySlugs)];
+  const categories = slugs.flatMap((slug) => catalog.categories.filter((c) => c.slug === slug).slice(0, 1));
+  if (categories.length === 0) return null;
+
+  const seen = new Set<string>();
+  const items = categories.flatMap((category) =>
+    catalog.products
+      .filter((p) => p.categorySlug === category.slug && p.variants.length > 0)
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
+      .filter((p) => {
+        if (seen.has(p.key)) return false;
+        seen.add(p.key);
+        return true;
+      }),
+  );
+  return { category: categories[0], categories, items, cards: items.map(toShowcaseCard) };
 }

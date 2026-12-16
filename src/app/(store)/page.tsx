@@ -16,7 +16,14 @@ export default function HomePage() {
       <BestSellersSection />
       <ComboProductsSection />
       <SweetsSection />
-      <CategoryShowcaseSection id="millet" categorySlug="millet-nutrition-powders" eyebrow="Wholesome Nutrition" />
+      <CategoryShowcaseSection id="millet" categorySlugs="millet-nutrition-powders" eyebrow="Wholesome Nutrition" />
+      <CategoryShowcaseSection
+        id="masalas"
+        categorySlugs={["masalas-spices", "tea-chai-blends"]}
+        title="Masalas & Spices"
+        tagline="Hand-ground masalas and warming tea & chai blends"
+        eyebrow="Spice Box & Chai"
+      />
       <TestimonialsSection />
     </>
   );

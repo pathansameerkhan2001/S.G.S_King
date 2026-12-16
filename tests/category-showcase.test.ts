@@ -54,3 +54,41 @@ test("Millet section: hidden when the category is not live, products without a v
   const showcase = selectCategoryShowcase({ products: [noVariant, item("ragi-malt-powder", SLUG, 1)], categories }, SLUG);
   assert.deepEqual(showcase?.items.map((p) => p.slug), ["ragi-malt-powder"]);
 });
+
+const MASALA = "masalas-spices";
+const TEA = "tea-chai-blends";
+const spiceCategories = [...categories, category(MASALA, "Masalas & Spices"), category(TEA, "Tea & Chai Blends")];
+
+test("Masalas & Spices section: combines both categories, grouped in order, Admin display order inside each", () => {
+  const products = [
+    item("masala-chai", TEA, 1),
+    item("sambar-powder", MASALA, 2),
+    item("ragi-malt-powder", SLUG, 0),
+    item("ginger-tea", TEA, 0),
+    item("rasam-powder", MASALA, 1),
+  ];
+  const showcase = selectCategoryShowcase({ products, categories: spiceCategories }, [MASALA, TEA]);
+  assert.ok(showcase);
+  assert.deepEqual(showcase.categories.map((c) => c.slug), [MASALA, TEA]);
+  assert.deepEqual(showcase.items.map((p) => p.slug), ["rasam-powder", "sambar-powder", "ginger-tea", "masala-chai"]);
+  assert.equal(showcase.cards.length, 4);
+});
+
+test("Masalas & Spices section: no duplicate products, even if a slug or product repeats", () => {
+  const chai = item("masala-chai", TEA, 0);
+  const showcase = selectCategoryShowcase({ products: [chai, chai, item("rasam-powder", MASALA, 0)], categories: spiceCategories }, [MASALA, TEA, MASALA]);
+  assert.deepEqual(showcase?.items.map((p) => p.slug), ["rasam-powder", "masala-chai"]);
+  assert.deepEqual(showcase?.categories.map((c) => c.slug), [MASALA, TEA]);
+});
+
+test("Masalas & Spices section: empty or hidden categories are handled", () => {
+  const onlyTea = selectCategoryShowcase({ products: [item("masala-chai", TEA, 0)], categories: spiceCategories }, [MASALA, TEA]);
+  assert.deepEqual(onlyTea?.items.map((p) => p.slug), ["masala-chai"], "empty masala category still shows tea");
+
+  const bothEmpty = selectCategoryShowcase({ products: [], categories: spiceCategories }, [MASALA, TEA]);
+  assert.equal(bothEmpty?.items.length, 0, "section shows its empty state");
+
+  const teaHidden = selectCategoryShowcase({ products: [item("masala-chai", TEA, 0), item("rasam-powder", MASALA, 0)], categories: [category(MASALA, "Masalas & Spices")] }, [MASALA, TEA]);
+  assert.deepEqual(teaHidden?.items.map((p) => p.slug), ["rasam-powder"], "products of a hidden category are not shown");
+  assert.equal(selectCategoryShowcase({ products: [], categories }, [MASALA, TEA]), null, "section omitted when neither category is live");
+});
