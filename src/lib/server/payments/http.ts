@@ -53,7 +53,7 @@ export function errorResponse(e: unknown, context: string) {
   }
   if (e instanceof ConfigError) {
     console.error(`[payments] ${context}: missing configuration`, e.missing);
-    return json<PaymentApiError>({ error: "Online payment is not available right now. Please choose Cash on Delivery or try later.", code: "unavailable" }, 503);
+    return json<PaymentApiError>({ error: "Online payment is not available right now. Please try again shortly.", code: "unavailable" }, 503);
   }
   if (e instanceof RazorpayApiError) {
     console.error(`[payments] ${context}: Razorpay API ${e.status}${e.code ? ` ${e.code}` : ""}`);

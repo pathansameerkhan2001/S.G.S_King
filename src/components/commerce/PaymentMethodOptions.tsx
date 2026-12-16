@@ -1,58 +1,64 @@
-import { Banknote, CreditCard, Info } from "lucide-react";
+import { AlertCircle, CreditCard, Landmark, Lock, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 
-import type { CheckoutDetails } from "@/lib/order";
-
-type Method = CheckoutDetails["paymentMethod"];
-
-const optionClass =
-  "flex cursor-pointer items-start gap-3 rounded-xl border border-gold/45 p-4 has-[:checked]:border-burgundy has-[:checked]:bg-gold-pale/50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold";
+/** Methods offered inside Razorpay Checkout (the customer picks one in the Razorpay window). */
+const methods = [
+  { label: "UPI", detail: "GPay, PhonePe, Paytm & more", Icon: Smartphone },
+  { label: "Credit Cards", detail: "Visa, Mastercard, RuPay, Amex", Icon: CreditCard },
+  { label: "Debit Cards", detail: "All major Indian banks", Icon: CreditCard },
+  { label: "Net Banking", detail: "50+ banks", Icon: Landmark },
+  { label: "Wallets & more", detail: "Wallets, EMI & Pay Later", Icon: Wallet },
+] as const;
 
 /**
- * Checkout payment choices. `onlinePayment` comes from the server
- * (RAZORPAY_PAYMENTS_ENABLED + credentials): when false only Cash on
- * Delivery is offered and nothing about online payment is shown.
+ * Checkout payment section. Online payment through Razorpay is the only
+ * payment method: every order is prepaid. `onlinePayment` comes from the
+ * server (RAZORPAY_PAYMENTS_ENABLED + credentials); when false, checkout is
+ * paused and nothing can be submitted.
  */
-export function PaymentMethodOptions({
-  onlinePayment,
-  value,
-  onChange,
-}: {
-  onlinePayment: boolean;
-  value: Method;
-  onChange: (method: Method) => void;
-}) {
-  return (
-    <div className="mt-2 grid gap-3">
-      <label className={optionClass}>
-        <input type="radio" name="paymentMethod" value="cod" checked={value === "cod"} onChange={() => onChange("cod")} className="mt-1 size-4 accent-[#650a16]" />
-        <Banknote aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold-deep" />
+export function PaymentMethodOptions({ onlinePayment }: { onlinePayment: boolean }) {
+  if (!onlinePayment) {
+    return (
+      <p role="alert" className="mt-2 flex gap-3 rounded-xl border border-burgundy/40 bg-[#fff5f5] p-4 font-sans text-sm leading-relaxed text-ink">
+        <AlertCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-burgundy" />
         <span>
-          <span className="block font-display text-[1.1rem] font-semibold text-ink">Cash on Delivery</span>
-          <span className="block font-sans text-xs text-umber">Availability for your PIN code will be confirmed with your order.</span>
+          <span className="block font-semibold text-burgundy">Online payment is temporarily unavailable</span>
+          We&rsquo;re unable to accept orders right now. Please try again shortly, or contact us for help.
         </span>
-      </label>
-      {onlinePayment && (
-        <label className={optionClass}>
-          <input type="radio" name="paymentMethod" value="online" checked={value === "online"} onChange={() => onChange("online")} className="mt-1 size-4 accent-[#650a16]" />
-          <CreditCard aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold-deep" />
-          <span>
-            <span className="block font-display text-[1.1rem] font-semibold text-ink">Online Payment (UPI / Cards)</span>
-            <span className="block font-sans text-xs text-umber">UPI, credit &amp; debit cards, net banking and wallets. Secured by Razorpay.</span>
-          </span>
-        </label>
-      )}
-    </div>
-  );
-}
+      </p>
+    );
+  }
 
-/** Explains how a Cash on Delivery checkout completes (shown when COD is selected). */
-export function CodNotice({ onlinePayment }: { onlinePayment: boolean }) {
   return (
-    <p className="mb-3 flex gap-2 rounded-xl bg-gold-pale/60 p-3 font-sans text-xs leading-relaxed text-ink">
-      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-deep" />
-      {onlinePayment
-        ? "Cash on Delivery: submitting creates an order request you send to us on WhatsApp or email to confirm. You pay when your order is delivered."
-        : "Submitting creates an order request you can send to us on WhatsApp or email to confirm. You pay in cash when your order is delivered; no payment is taken on this website."}
-    </p>
+    <div className="mt-2">
+      <div className="rounded-xl border-[1.5px] border-burgundy bg-gold-pale/40 p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-burgundy text-ivory">
+            <Lock aria-hidden="true" className="size-5" />
+          </span>
+          <span>
+            <span className="block font-display text-[1.15rem] font-semibold text-ink">Pay Online Securely</span>
+            <span className="block font-sans text-xs leading-relaxed text-umber">
+              Choose your preferred method in the secure Razorpay payment window after you click Pay.
+            </span>
+          </span>
+        </div>
+        <ul aria-label="Accepted payment methods" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {methods.map(({ label, detail, Icon }) => (
+            <li key={label} className="flex items-start gap-2 rounded-lg border border-gold/40 bg-ivory px-3 py-2.5">
+              <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-deep" />
+              <span>
+                <span className="block font-sans text-[0.82rem] font-semibold text-ink">{label}</span>
+                <span className="block font-sans text-[0.7rem] leading-snug text-umber">{detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 flex items-start gap-2 font-sans text-xs leading-relaxed text-umber">
+        <ShieldCheck aria-hidden="true" className="mt-px size-4 shrink-0 text-gold-deep" />
+        Payments are processed by Razorpay with bank-grade encryption. We never see or store your card or UPI details. Your order is
+        placed only after your payment is successfully verified.
+      </p>
+    </div>
   );
 }

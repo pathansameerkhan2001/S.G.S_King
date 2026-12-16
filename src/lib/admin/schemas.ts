@@ -172,6 +172,8 @@ export type OrderItem = {
   variant?: string;
   quantity: number;
   unitPrice: number;
+  /** Catalogue MRP per unit, when higher than unitPrice (for the "you saved" line). */
+  mrp?: number;
   lineTotal: number;
 };
 export type OrderTimelineEntry = { at: string; status?: OrderStatus; payment?: PaymentStatus; note?: string; by?: string };
@@ -184,6 +186,8 @@ export type OrderGatewayPayment = {
   amountPaise?: number;
   currency?: "INR";
   paidAt?: string;
+  /** Razorpay-reported payment method of the captured payment (upi, card, netbanking, wallet, ...). */
+  razorpayMethod?: string;
   /** Last gateway-reported failure, for support (no card/UPI details). */
   failureReason?: string;
 };

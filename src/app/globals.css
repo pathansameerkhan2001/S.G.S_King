@@ -185,3 +185,60 @@ main h2[id] {
     transform: rotate(2.5deg);
   }
 }
+
+/*
+ * Payment receipt printing (order confirmation page): prints only the
+ * `.print-receipt` element on A4. Everything that is not the receipt or one
+ * of its ancestors is removed; ancestors lose their page chrome.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  /* Receipt sizes are in rem: a slightly smaller root keeps a typical receipt on one A4 page. */
+  html {
+    font-size: 13.5px !important;
+  }
+
+  body *:not(:has(.print-receipt)):not(.print-receipt):not(.print-receipt *) {
+    display: none !important;
+  }
+
+  *:has(.print-receipt) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+    transform: none !important;
+  }
+
+  .print-receipt {
+    width: 100% !important;
+    border: 1px solid #e3cc9c !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-receipt table {
+    min-width: 0 !important;
+  }
+
+  .print-receipt tr,
+  .print-receipt section,
+  .print-receipt footer {
+    break-inside: avoid;
+  }
+}

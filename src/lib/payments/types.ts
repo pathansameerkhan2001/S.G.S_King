@@ -13,9 +13,15 @@ export type OnlineOrderView = {
   paymentState: OnlinePaymentState;
   createdAt: string;
   customerFirstName: string;
-  items: { name: string; variant?: string; quantity: number; lineTotal: number }[];
-  totals: { subtotal: number; delivery: number; total: number };
+  /** Billing contact for the receipt. Optional: absent in records saved before receipts existed. */
+  customer?: { name: string; phone: string; email?: string };
+  items: { name: string; variant?: string; quantity: number; unitPrice?: number; mrp?: number; lineTotal: number }[];
+  totals: { subtotal: number; discount?: number; delivery: number; total: number };
   shippingAddress: string;
+  /** Set only once the payment is verified as paid. */
+  paidAt?: string;
+  /** Razorpay payment method (upi, card, netbanking, wallet, emi, paylater), once paid. */
+  paymentMethod?: string;
 };
 
 export type CreateOnlineOrderResponse = {

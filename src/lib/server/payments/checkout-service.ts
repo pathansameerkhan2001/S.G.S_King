@@ -85,18 +85,25 @@ export function paymentStateOf(order: Order): OnlinePaymentState {
   return "pending";
 }
 
+/**
+ * Customer-facing order view (also the data behind the payment receipt).
+ * Returned only to callers holding both the store and Razorpay order ids.
+ */
 export function toOrderView(order: Order): OnlineOrderView {
   const s = order.shipping;
+  const paid = order.payment.status === "paid";
   return {
     orderId: order.orderId,
     razorpayOrderId: order.payment.razorpayOrderId ?? "",
-    razorpayPaymentId: order.payment.status === "paid" ? order.payment.razorpayPaymentId : undefined,
+    razorpayPaymentId: paid ? order.payment.razorpayPaymentId : undefined,
     paymentState: paymentStateOf(order),
     createdAt: order.createdAt,
     customerFirstName: order.customer.name.split(/\s+/)[0] ?? "",
-    items: order.items.map((i) => ({ name: i.name, variant: i.variant, quantity: i.quantity, lineTotal: i.lineTotal })),
-    totals: { subtotal: order.totals.subtotal, delivery: order.totals.delivery, total: order.totals.total },
+    customer: { name: order.customer.name, phone: order.customer.phone, ...(order.customer.email ? { email: order.customer.email } : {}) },
+    items: order.items.map((i) => ({ name: i.name, variant: i.variant, quantity: i.quantity, unitPrice: i.unitPrice, ...(i.mrp ? { mrp: i.mrp } : {}), lineTotal: i.lineTotal })),
+    totals: { subtotal: order.totals.subtotal, discount: order.totals.discount, delivery: order.totals.delivery, total: order.totals.total },
     shippingAddress: [s.house, s.street, s.area, s.landmark && `Landmark: ${s.landmark}`, `${s.city}, ${s.state} - ${s.pincode}`].filter(Boolean).join(", "),
+    ...(paid ? { paidAt: order.payment.paidAt, paymentMethod: order.payment.razorpayMethod } : {}),
   };
 }
 
@@ -231,7 +238,15 @@ async function settlePayment(orderId: string, payment: RazorpayPayment, source: 
         return {
           ...order,
           status: order.status === "pending" ? "confirmed" : order.status,
-          payment: { ...p, status: "paid", razorpayPaymentId: payment.id, reference: payment.id, paidAt: at, failureReason: undefined },
+          payment: {
+            ...p,
+            status: "paid",
+            razorpayPaymentId: payment.id,
+            reference: payment.id,
+            paidAt: at,
+            ...(payment.method ? { razorpayMethod: payment.method.slice(0, 20) } : {}),
+            failureReason: undefined,
+          },
           timeline: withEntry(order, {
             at,
             ...(order.status === "pending" ? { status: "confirmed" as const } : {}),

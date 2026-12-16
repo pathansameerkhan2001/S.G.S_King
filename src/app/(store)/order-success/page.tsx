@@ -1,23 +1,9 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { OrderRequestView } from "@/components/commerce/OrderRequestView";
-import { PageHero } from "@/components/ui/PageHero";
-
-export const metadata: Metadata = {
-  title: "Order Request",
-  description: "Your S.G.S King Foods order request summary.",
-  robots: { index: false },
-};
-
+/**
+ * Legacy route from the old WhatsApp/email order-request flow, which has been
+ * removed (all orders are now paid online). Old links go to the confirmation page.
+ */
 export default function OrderSuccessPage() {
-  return (
-    <>
-      <PageHero compact title="Order Request" breadcrumbs={[{ label: "Home", href: "/" }, { label: "Order Request" }]} />
-      <section aria-label="Order request" className="heritage-paper">
-        <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-          <OrderRequestView />
-        </div>
-      </section>
-    </>
-  );
+  redirect("/order-confirmation");
 }

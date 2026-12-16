@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { InputField, SelectField } from "@/components/ui/FormField";
-import { commerce } from "@/content/commerce";
 import { useCart, type CartSummary, type ResolvedLine } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/format";
 import {
@@ -14,7 +13,6 @@ import {
   isValidEmail,
   isValidIndianMobile,
   isValidPincode,
-  saveOrderRequest,
   type CheckoutDetails,
 } from "@/lib/order";
 import {
@@ -30,7 +28,7 @@ import {
 import type { CreateOnlineOrderResponse } from "@/lib/payments/types";
 
 import { LineThumb } from "./LineThumb";
-import { CodNotice, PaymentMethodOptions } from "./PaymentMethodOptions";
+import { PaymentMethodOptions } from "./PaymentMethodOptions";
 import { OrderSummary } from "./OrderSummary";
 
 const initial: CheckoutDetails = {
@@ -45,7 +43,6 @@ const initial: CheckoutDetails = {
   pincode: "",
   landmark: "",
   addressType: "home",
-  paymentMethod: "cod",
 };
 
 type Errors = Partial<Record<keyof CheckoutDetails, string>>;
@@ -82,7 +79,7 @@ function serverFieldErrors(fieldErrors?: Record<string, string>): Errors {
   return out;
 }
 
-function validate(d: CheckoutDetails, onlinePayment: boolean): Errors {
+function validate(d: CheckoutDetails): Errors {
   const e: Errors = {};
   if (d.fullName.trim().length < 2) e.fullName = "Please enter your full name.";
   if (!isValidIndianMobile(d.phone)) e.phone = "Enter a valid 10-digit Indian mobile number.";
@@ -93,7 +90,6 @@ function validate(d: CheckoutDetails, onlinePayment: boolean): Errors {
   if (!d.city.trim()) e.city = "Please enter your city.";
   if (!d.state) e.state = "Please choose your state.";
   if (!isValidPincode(d.pincode)) e.pincode = "Enter a valid 6-digit PIN code.";
-  if (d.paymentMethod === "online" && !onlinePayment) e.paymentMethod = "Online payment is not available yet.";
   return e;
 }
 
@@ -108,13 +104,12 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const busy = phase.kind === "creating" || phase.kind === "paying" || phase.kind === "verifying";
-  const isOnline = details.paymentMethod === "online";
 
   const set = <K extends keyof CheckoutDetails>(key: K, value: CheckoutDetails[K]) => {
     if (busy) return;
     const next = { ...details, [key]: value };
     setDetails(next);
-    if (submitted) setErrors(validate(next, onlinePayment));
+    if (submitted) setErrors(validate(next));
   };
 
   const finish = (record: StoredOnlineOrder) => {
@@ -199,22 +194,18 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
     }
   };
 
+  /** Online payment is the only way to place an order: nothing is submitted without it. */
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !onlinePayment) return;
     setSubmitted(true);
-    const found = validate(details, onlinePayment);
+    const found = validate(details);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       requestAnimationFrame(() => errorSummaryRef.current?.focus());
       return;
     }
-    if (isOnline) {
-      void startOnlinePayment();
-      return;
-    }
-    saveOrderRequest(details, resolved, summary);
-    router.push("/order-success");
+    void startOnlinePayment();
   };
 
   const payTotal = "session" in phase ? phase.session.totals.total : summary.total;
@@ -287,8 +278,8 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
         </fieldset>
 
         <fieldset disabled={busy} className="rounded-2xl border border-gold/30 bg-ivory p-5 sm:p-6 disabled:opacity-80">
-          <legend className="px-1 font-display text-[1.4rem] font-bold text-burgundy">Payment method</legend>
-          <PaymentMethodOptions onlinePayment={onlinePayment} value={details.paymentMethod} onChange={(m) => set("paymentMethod", m)} />
+          <legend className="px-1 font-display text-[1.4rem] font-bold text-burgundy">Payment</legend>
+          <PaymentMethodOptions onlinePayment={onlinePayment} />
         </fieldset>
 
         <Link href="/cart" className="inline-flex min-h-11 items-center gap-2 font-display text-[1.08rem] font-semibold text-burgundy hover:underline">
@@ -318,17 +309,17 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
           </ul>
         </section>
         <OrderSummary summary={summary}>
-          {!isOnline && !commerce.onlineOrderingLive && <CodNotice onlinePayment={onlinePayment} />}
-          {isOnline && <PaymentStatus phase={phase} />}
+          <PaymentStatus phase={phase} />
           <button
             type="submit"
-            disabled={busy}
-            aria-disabled={busy}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-burgundy font-display text-[1.15rem] font-semibold text-ivory shadow-soft hover:bg-maroon-light disabled:cursor-wait disabled:opacity-75"
+            disabled={busy || !onlinePayment}
+            aria-disabled={busy || !onlinePayment}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-burgundy font-display text-[1.15rem] font-semibold text-ivory shadow-soft hover:bg-maroon-light disabled:cursor-not-allowed disabled:opacity-75 aria-busy:cursor-wait"
+            aria-busy={busy}
           >
             {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Lock aria-hidden="true" className="size-4" />}
-            {!isOnline
-              ? "Review Order Request"
+            {!onlinePayment
+              ? "Payment unavailable"
               : busy
                 ? phase.kind === "verifying"
                   ? "Verifying payment…"
@@ -337,7 +328,7 @@ export function CheckoutForm({ onlinePayment = false }: { onlinePayment?: boolea
                   ? `Retry Payment · ${formatPrice(payTotal)}`
                   : `Pay ${formatPrice(payTotal)} Securely`}
           </button>
-          {isOnline && (
+          {onlinePayment && (
             <p className="mt-2 flex items-center justify-center gap-1.5 font-sans text-[0.72rem] text-umber">
               <ShieldCheck aria-hidden="true" className="size-3.5 text-gold-deep" />
               Your order is confirmed only after we verify the payment.
@@ -408,7 +399,7 @@ function PaymentStatus({ phase }: { phase: PayPhase }) {
       content = (
         <p className={`${box} bg-gold-pale/60 text-ink`}>
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-deep" />
-          Payment cancelled. No money was taken. You can try again or choose Cash on Delivery.
+          Payment cancelled. No money was taken and your order has not been placed. You can retry whenever you&rsquo;re ready.
         </p>
       );
       break;

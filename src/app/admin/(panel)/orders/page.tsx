@@ -63,7 +63,7 @@ async function OrdersContent({ searchParams }: { searchParams: Promise<Record<st
       {orders.length === 0 ? (
         <EmptyState
           title="No orders yet"
-          text="Paid online (Razorpay) orders appear here automatically. Cash on Delivery checkout still sends order requests via WhatsApp/email and does not create records."
+          text="Paid online (Razorpay) orders appear here automatically. All storefront orders are prepaid online; Cash on Delivery is not offered."
         />
       ) : rows.length === 0 ? (
         <EmptyState title="No orders match" text="Try a different search or filter." />

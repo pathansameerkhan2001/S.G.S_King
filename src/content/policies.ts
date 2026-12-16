@@ -76,7 +76,13 @@ export const policies: Policy[] = [
           "[Add cancellation rules and the circumstances in which an order may be declined.]",
         ],
       },
-      { heading: "Payments", body: ["[Describe accepted payment methods once confirmed: e.g. Cash on Delivery, UPI, cards.]"] },
+      {
+        heading: "Payments",
+        body: [
+          "All orders are prepaid online through Razorpay. We accept UPI, credit and debit cards, net banking, wallets and other methods available in Razorpay Checkout. Cash on Delivery is not available.",
+          "An order is placed only after your payment has been successfully verified. A payment receipt is shown on the order confirmation page once payment is confirmed.",
+        ],
+      },
       { heading: "Liability & governing law", body: ["[Add limitation of liability and governing law / jurisdiction, e.g. courts of Kadapa, Andhra Pradesh.]"] },
     ],
   },

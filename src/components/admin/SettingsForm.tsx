@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState } from "react";
 
 import type { StoreSettings } from "@/lib/admin/schemas";
 
-import { FieldError, FormMessage, initialActionState, inputClass, labelClass, SubmitButton, Toggle, type ActionState } from "./forms";
+import { FieldError, FormMessage, initialActionState, inputClass, labelClass, SubmitButton, type ActionState } from "./forms";
 import { Card, secondaryButton } from "./ui";
 
 type ListEditorProps = { label: string; values: string[]; onChange: (v: string[]) => void; max: number; placeholder?: string; inputMode?: "numeric" };
@@ -99,7 +99,7 @@ export function SettingsForm({ action, initial, etag }: { action: (p: ActionStat
       <Card>
         <h2 className="mb-1 font-display text-[1.3rem] font-bold text-burgundy">Delivery &amp; payment</h2>
         <p className="mb-4 font-sans text-xs text-umber">Leave the fee empty if not yet decided: the storefront shows “to be confirmed”.</p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="deliveryFee" className={labelClass}>Delivery fee ₹</label>
             <input id="deliveryFee" inputMode="numeric" value={s.deliveryFee} onChange={(e) => set("deliveryFee", e.target.value)} className={inputClass} />
@@ -109,9 +109,6 @@ export function SettingsForm({ action, initial, etag }: { action: (p: ActionStat
             <label htmlFor="freeDeliveryAbove" className={labelClass}>Free delivery above ₹</label>
             <input id="freeDeliveryAbove" inputMode="numeric" value={s.freeDeliveryAbove} onChange={(e) => set("freeDeliveryAbove", e.target.value)} className={inputClass} />
             <FieldError state={state} name="freeDeliveryAbove" />
-          </div>
-          <div className="flex items-end">
-            <Toggle label="Cash on Delivery offered" checked={s.codEnabled} onChange={(v) => set("codEnabled", v)} />
           </div>
         </div>
       </Card>

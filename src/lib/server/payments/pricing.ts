@@ -72,7 +72,7 @@ export function priceCart(
     const item = byKey.get(line.itemKey);
     if (!item) throw new PricingError("unknown_item", "An item in your cart is no longer available. Please review your cart.", line.itemKey);
     if (item.isDemo && !opts.allowDemoItems) {
-      throw new PricingError("not_sellable_online", `${item.name} can't be paid for online yet. Please remove it or choose Cash on Delivery.`, line.itemKey);
+      throw new PricingError("not_sellable_online", `${item.name} can't be ordered online yet. Please remove it from your cart to continue.`, line.itemKey);
     }
     if (item.availability === "out_of_stock") throw new PricingError("unavailable", `${item.name} is out of stock.`, line.itemKey);
     const variant = item.variants.find((v) => v.id === line.variantId);
@@ -95,6 +95,7 @@ export function priceCart(
       variant: variant.label,
       quantity: line.quantity,
       unitPrice: toRupees(unitPaise),
+      ...(validMoney(variant.mrp) && toPaise(variant.mrp) > unitPaise ? { mrp: toRupees(toPaise(variant.mrp)) } : {}),
       lineTotal: toRupees(linePaise),
     });
   }

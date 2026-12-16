@@ -42,7 +42,7 @@ const catalog: CatalogItem[] = [
     categorySlug: "pickles",
     images: [],
     variants: [
-      { id: "250g", label: "250 g", price: 180 },
+      { id: "250g", label: "250 g", price: 180, mrp: 200 },
       { id: "500g", label: "500 g", price: 340, stock: 3 },
     ],
     availability: "in_stock",
@@ -365,7 +365,26 @@ test("a verified, captured payment marks the order paid and confirmed", async ()
   assert.equal(o.payment.status, "paid");
   assert.equal(o.payment.reference, "pay_GOOD000001");
   assert.ok(o.payment.paidAt);
+  assert.equal(o.payment.razorpayMethod, "upi");
   assert.equal(o.version, 2);
+
+  // The verified view carries everything the payment receipt needs.
+  assert.equal(res.order.paymentState, "paid");
+  assert.equal(res.order.paidAt, o.payment.paidAt);
+  assert.equal(res.order.paymentMethod, "upi");
+  assert.deepEqual(res.order.customer, { name: "Asha Rao", phone: "9876543210", email: "asha@example.com" });
+  assert.ok(res.order.items.every((i) => typeof i.unitPrice === "number" && i.unitPrice > 0));
+  assert.ok(res.order.items.every((i) => i.mrp === undefined || i.mrp > i.unitPrice!), "MRP kept only when above the price");
+  assert.equal(res.order.totals.discount, 0);
+});
+
+test("unpaid orders expose no paid-at time or payment method (no receipt data)", async () => {
+  const { deps, created } = await pendingOrder();
+  const res = await getOnlinePaymentStatus({ orderId: created.orderId, razorpayOrderId: created.razorpayOrderId }, deps);
+  assert.equal(res.state, "pending");
+  assert.equal(res.order.paidAt, undefined);
+  assert.equal(res.order.paymentMethod, undefined);
+  assert.equal(res.order.razorpayPaymentId, undefined);
 });
 
 test("an invalid signature is rejected and never changes the order", async () => {
@@ -564,24 +583,15 @@ test("routes: order creation is off unless enabled, cross-origin calls are refus
   delete process.env.RAZORPAY_PAYMENTS_ENABLED;
 });
 
-// ---------------------------------------------------------------- COD unchanged
+// ---------------------------------------------------------------- no unpaid order path
 
-test("Cash on Delivery checkout still creates the order request (no payment, no API call)", async () => {
-  const mem = new Map<string, string>();
-  (globalThis as { sessionStorage?: unknown }).sessionStorage = {
-    getItem: (k: string) => mem.get(k) ?? null,
-    setItem: (k: string, v: string) => void mem.set(k, v),
-    removeItem: (k: string) => void mem.delete(k),
-  };
-  const order = await import("@/lib/order");
-  const details = { ...customer, ...shipping, addressType: "home" as const, paymentMethod: "cod" as const };
-  const resolved = [{ id: "product:mango-pickle|250g", line: { itemKey: "product:mango-pickle", variantId: "250g", quantity: 2 }, item: catalog[0], variant: catalog[0].variants[0], lineTotal: 360, lineMrp: 360 }];
-  order.saveOrderRequest(details, resolved, { itemCount: 2, subtotal: 360, savings: 0, delivery: null, total: 360 });
-  const saved = order.loadOrderRequest();
-  assert.equal(saved?.details.paymentMethod, "cod");
-  assert.equal(saved?.items[0].lineTotal, 360);
-  assert.match(order.orderMessage(saved!), /Cash on Delivery/);
-  assert.equal(order.isValidIndianMobile("98765 43210"), true);
-  assert.equal(order.isValidPincode("518001"), true);
-  assert.ok(order.indianStates.includes("Andhra Pradesh"));
+test("the unpaid order-request (Cash on Delivery / WhatsApp) flow no longer exists", async () => {
+  const order = (await import("@/lib/order")) as Record<string, unknown>;
+  for (const removed of ["saveOrderRequest", "loadOrderRequest", "orderMessage", "orderWhatsappHref", "orderEmailHref", "getOrderRequestSnapshot"]) {
+    assert.equal(order[removed], undefined, `${removed} removed`);
+  }
+  // Shared validation is still available to the checkout form.
+  assert.equal((order.isValidIndianMobile as (v: string) => boolean)("98765 43210"), true);
+  assert.equal((order.isValidPincode as (v: string) => boolean)("518001"), true);
+  assert.ok((order.indianStates as string[]).includes("Andhra Pradesh"));
 });

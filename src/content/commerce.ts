@@ -10,10 +10,6 @@ export const commerce = {
   /** Order value above which delivery is free. null = no rule yet (TO CONFIRM). */
   freeDeliveryAbove: null as number | null,
   deliveryNote: "Delivery charges, if any, will be confirmed with you before dispatch.",
-  /** Online orders are not processed by the website yet (no backend / gateway). */
-  onlineOrderingLive: false,
-  /** Online payment gateway integration status. */
-  onlinePaymentLive: false,
   /** Max quantity per cart line. */
   maxQuantity: 20,
 } as const;

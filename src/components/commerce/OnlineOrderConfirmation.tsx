@@ -10,6 +10,8 @@ import { formatPrice } from "@/lib/format";
 import { getOnlineOrderSnapshot, paymentStatusRequest, saveOnlineOrder } from "@/lib/payments/client";
 import type { ConfirmPaymentResponse, OnlineOrderView } from "@/lib/payments/types";
 
+import { PaymentReceipt } from "./PaymentReceipt";
+
 const noop = () => () => undefined;
 const POLL_MS = 5000;
 const MAX_POLLS = 24; // ~2 minutes
@@ -18,6 +20,7 @@ const MAX_POLLS = 24; // ~2 minutes
  * Confirmation for online (Razorpay) orders. What it shows always comes
  * from the server's verified state; while a payment is still being
  * confirmed it polls the status endpoint, which reconciles with Razorpay.
+ * The payment receipt is shown only once the server reports the order paid.
  */
 export function OnlineOrderConfirmation() {
   const stored = useSyncExternalStore(noop, getOnlineOrderSnapshot, () => null);
@@ -80,6 +83,34 @@ export function OnlineOrderConfirmation() {
           <Link href="/contact" className="inline-flex h-12 items-center rounded-xl border-[1.5px] border-burgundy px-6 font-display text-[1.05rem] font-semibold text-burgundy">
             Contact Us
           </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === "paid" && order) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-8">
+        <section role="status" aria-live="polite" className="rounded-2xl border border-gold/40 bg-ivory p-6 text-center sm:p-8 print:hidden">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#e7f4ea] text-[#2f7a3d]">
+            <CheckCircle2 aria-hidden="true" className="size-9" strokeWidth={1.6} />
+          </span>
+          <h2 className="mt-4 font-display text-[1.9rem] font-bold text-burgundy">
+            Thank you{order.customerFirstName ? `, ${order.customerFirstName}` : ""}! Your order is confirmed.
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl font-sans text-[0.95rem] leading-relaxed text-ink/85">
+            We&rsquo;ve received and verified your payment of <strong>{formatPrice(order.totals.total)}</strong>. We&rsquo;ll prepare your order for
+            dispatch and contact you on your mobile number with delivery updates. Your receipt is below: you can print it or save it as a PDF.
+          </p>
+          <p className="mt-4 font-sans text-sm text-umber">
+            Order ID: <span className="font-mono font-semibold text-ink">{order.orderId}</span>
+          </p>
+        </section>
+
+        <PaymentReceipt order={order} />
+
+        <div className="print:hidden">
+          <HelpCard />
         </div>
       </div>
     );
@@ -204,27 +235,33 @@ export function OnlineOrderConfirmation() {
             </dl>
           </section>
         )}
-        <section className="rounded-2xl border border-gold/30 bg-ivory p-5">
-          <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Need help?</h2>
-          <ul className="mt-2 space-y-1 font-sans text-sm">
-            <li>
-              <a href={telHref(business.phones[0])} className="inline-flex min-h-10 items-center gap-2 hover:text-burgundy">
-                <Phone aria-hidden="true" className="size-4 text-gold-deep" />
-                {business.phones[0]}
-              </a>
-            </li>
-            <li>
-              <Link href="/contact" className="inline-flex min-h-10 items-center gap-2 hover:text-burgundy">
-                <MessageCircle aria-hidden="true" className="size-4 text-gold-deep" />
-                Contact support
-              </Link>
-            </li>
-          </ul>
-          <Link href="/shop" className="mt-3 flex h-11 items-center justify-center rounded-xl border-[1.5px] border-burgundy font-display font-semibold text-burgundy hover:bg-gold-pale">
-            Continue Shopping
-          </Link>
-        </section>
+        <HelpCard />
       </div>
     </div>
+  );
+}
+
+function HelpCard() {
+  return (
+    <section className="rounded-2xl border border-gold/30 bg-ivory p-5">
+      <h2 className="font-display text-[1.3rem] font-bold text-burgundy">Need help?</h2>
+      <ul className="mt-2 space-y-1 font-sans text-sm">
+        <li>
+          <a href={telHref(business.phones[0])} className="inline-flex min-h-10 items-center gap-2 hover:text-burgundy">
+            <Phone aria-hidden="true" className="size-4 text-gold-deep" />
+            {business.phones[0]}
+          </a>
+        </li>
+        <li>
+          <Link href="/contact" className="inline-flex min-h-10 items-center gap-2 hover:text-burgundy">
+            <MessageCircle aria-hidden="true" className="size-4 text-gold-deep" />
+            Contact support
+          </Link>
+        </li>
+      </ul>
+      <Link href="/shop" className="mt-3 flex h-11 items-center justify-center rounded-xl border-[1.5px] border-burgundy font-display font-semibold text-burgundy hover:bg-gold-pale">
+        Continue Shopping
+      </Link>
+    </section>
   );
 }

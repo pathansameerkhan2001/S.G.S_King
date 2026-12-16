@@ -14,7 +14,7 @@ import { errorResponse, isSameOriginRequest, json, readJson } from "@/lib/server
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) return json<PaymentApiError>({ error: "Forbidden" }, 403);
   if (!isOnlinePaymentEnabled()) {
-    return json<PaymentApiError>({ error: "Online payment is not available right now. Please choose Cash on Delivery.", code: "disabled" }, 403);
+    return json<PaymentApiError>({ error: "Online payment is temporarily unavailable. Please try again shortly.", code: "disabled" }, 403);
   }
   const body = await readJson(request);
   if (body === undefined) return json<PaymentApiError>({ error: "Invalid request." }, 400);
