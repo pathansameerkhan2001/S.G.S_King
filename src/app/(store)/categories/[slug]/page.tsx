@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
+import { WholesaleHero } from "@/components/catalog/WholesaleHero";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CardGridSkeleton } from "@/components/ui/Skeletons";
@@ -14,6 +15,7 @@ import {
   getStorefrontCategory,
   getStorefrontItemsInCategory,
 } from "@/lib/server/storefront-catalog";
+import { WHOLESALE_CATEGORY_SLUG } from "@/content/wholesale";
 
 export function generateStaticParams() {
   return staticCategories.map((c) => ({ slug: c.slug }));
@@ -50,28 +52,32 @@ async function CategoryContent({ params }: { params: Promise<{ slug: string }> }
 
   return (
     <>
-      <PageHero
-        eyebrow={category.tagline}
-        title={category.name}
-        description={category.description}
-        breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Shop", href: "/shop" },
-          { label: category.name },
-        ]}
-      >
-        <div className="relative mx-auto mt-6 aspect-[5/4] w-40 overflow-hidden rounded-full border-4 border-ivory shadow-card ring-1 ring-gold/50 sm:w-48">
-          <Image
-            src={category.image.src}
-            alt={category.image.alt}
-            fill
-            unoptimized={category.image.src.endsWith(".svg")}
-            sizes="192px"
-            className="object-cover"
-            preload
-          />
-        </div>
-      </PageHero>
+      {category.slug === WHOLESALE_CATEGORY_SLUG ? (
+        <WholesaleHero />
+      ) : (
+        <PageHero
+          eyebrow={category.tagline}
+          title={category.name}
+          description={category.description}
+          breadcrumbs={[
+            { label: "Home", href: "/" },
+            { label: "Shop", href: "/shop" },
+            { label: category.name },
+          ]}
+        >
+          <div className="relative mx-auto mt-6 aspect-[5/4] w-40 overflow-hidden rounded-full border-4 border-ivory shadow-card ring-1 ring-gold/50 sm:w-48">
+            <Image
+              src={category.image.src}
+              alt={category.image.alt}
+              fill
+              unoptimized={category.image.src.endsWith(".svg")}
+              sizes="192px"
+              className="object-cover"
+              preload
+            />
+          </div>
+        </PageHero>
+      )}
 
       <section aria-label={`${category.name} products`} className="heritage-paper">
         <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
