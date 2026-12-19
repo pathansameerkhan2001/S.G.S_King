@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
-import { WholesaleHero } from "@/components/catalog/WholesaleHero";
+import { CategoryPhotoHero } from "@/components/catalog/CategoryPhotoHero";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CardGridSkeleton } from "@/components/ui/Skeletons";
@@ -15,7 +15,7 @@ import {
   getStorefrontCategory,
   getStorefrontItemsInCategory,
 } from "@/lib/server/storefront-catalog";
-import { WHOLESALE_CATEGORY_SLUG } from "@/content/wholesale";
+import { getCategoryHero } from "@/content/category-heroes";
 
 export function generateStaticParams() {
   return staticCategories.map((c) => ({ slug: c.slug }));
@@ -49,11 +49,12 @@ async function CategoryContent({ params }: { params: Promise<{ slug: string }> }
 
   const related = categories.filter((c) => c.slug !== category.slug);
   const categoryOptions = categories.map((c) => ({ slug: c.slug, name: c.name }));
+  const photoHero = getCategoryHero(category.slug);
 
   return (
     <>
-      {category.slug === WHOLESALE_CATEGORY_SLUG ? (
-        <WholesaleHero />
+      {photoHero ? (
+        <CategoryPhotoHero hero={photoHero} />
       ) : (
         <PageHero
           eyebrow={category.tagline}
