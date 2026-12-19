@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { ItemDetailView } from "@/components/catalog/ItemDetailView";
 import { ItemJsonLd } from "@/components/catalog/ItemJsonLd";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { CardGridSkeleton } from "@/components/ui/Skeletons";
 import { catalogCombos } from "@/lib/catalog";
 import {
   getStorefrontCombo,
@@ -35,7 +33,12 @@ export async function generateMetadata({ params }: PageProps<"/combos/[slug]">):
   };
 }
 
-async function ComboContent({ params }: { params: Promise<{ slug: string }> }) {
+// No <Suspense> or loading.tsx around this page: the slugs come from
+// generateStaticParams, so the whole page is prerendered into the initial HTML (a
+// boundary made React stream the page after a skeleton, delaying LCP and shifting
+// the footer). Slugs added later in the admin render on their first request and
+// are then cached; unknown slugs still show the not-found page via notFound().
+export default async function ComboPage({ params }: PageProps<"/combos/[slug]">) {
   const { slug } = await params;
   const item = await getStorefrontCombo(slug);
   if (!item) notFound();
@@ -60,21 +63,5 @@ async function ComboContent({ params }: { params: Promise<{ slug: string }> }) {
         <ItemDetailView itemKey={item.key} item={item} related={related} includedProducts={includedProducts.slice(0, 4)} />
       </div>
     </div>
-  );
-}
-
-export default function ComboPage({ params }: PageProps<"/combos/[slug]">) {
-  return (
-    <Suspense
-      fallback={
-        <div className="heritage-paper">
-          <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-10 sm:px-8 lg:px-10">
-            <CardGridSkeleton count={4} />
-          </div>
-        </div>
-      }
-    >
-      <ComboContent params={params} />
-    </Suspense>
   );
 }

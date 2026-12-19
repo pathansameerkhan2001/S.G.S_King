@@ -23,6 +23,10 @@ export function HeroSlider({
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+  // Only the first slide is rendered (and downloaded) during the initial page
+  // load, so the hidden slides never compete with the LCP hero image. The rest
+  // are mounted once the page has loaded, or as soon as the visitor changes slide.
+  const [restMounted, setRestMounted] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const containerRef = useRef<HTMLElement>(null);
 
@@ -33,10 +37,30 @@ export function HeroSlider({
   const goTo = useCallback(
     (index: number) => {
       if (total <= 1) return;
+      setRestMounted(true);
       setActive((index + total) % total);
     },
     [total],
   );
+
+  useEffect(() => {
+    if (!multiSlide || restMounted) return;
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const mountRest = () => {
+      if ("requestIdleCallback" in window) idleId = window.requestIdleCallback(() => setRestMounted(true), { timeout: 2000 });
+      else timeoutId = setTimeout(() => setRestMounted(true), 200);
+    };
+    if (document.readyState === "complete") mountRest();
+    else window.addEventListener("load", mountRest, { once: true });
+    return () => {
+      window.removeEventListener("load", mountRest);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    };
+  }, [multiSlide, restMounted]);
+
+  const showSlide = (index: number) => index === 0 || index === safeIndex || restMounted;
 
   const next = useCallback(() => goTo(safeIndex + 1), [goTo, safeIndex]);
   const prev = useCallback(() => goTo(safeIndex - 1), [goTo, safeIndex]);
@@ -50,13 +74,14 @@ export function HeroSlider({
   }, []);
 
   useEffect(() => {
-    if (!multiSlide || paused || reduceMotion || !tabVisible) return;
+    // Autoplay starts once the other slides are mounted, so a rotation never fades to an unloaded image.
+    if (!multiSlide || !restMounted || paused || reduceMotion || !tabVisible) return;
     const intervalMs = Math.min(15, Math.max(3, autoplaySeconds)) * 1000;
     const id = setTimeout(() => {
       setActive((i) => (i + 1) % total);
     }, intervalMs);
     return () => clearTimeout(id);
-  }, [multiSlide, paused, reduceMotion, tabVisible, autoplaySeconds, total, safeIndex]);
+  }, [multiSlide, restMounted, paused, reduceMotion, tabVisible, autoplaySeconds, total, safeIndex]);
 
   if (total === 0) return null;
 
@@ -127,7 +152,9 @@ export function HeroSlider({
                 aria-hidden={multiSlide ? index !== safeIndex : undefined}
                 className="relative h-full w-full shrink-0"
               >
-                <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
+                {showSlide(index) && (
+                  <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
+                )}
               </div>
             ))}
           </div>
@@ -142,7 +169,9 @@ export function HeroSlider({
                   isCurrent ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
                 }`}
               >
-                <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
+                {showSlide(index) && (
+                  <HeroPicture desktopSrc={slide.desktopSrc} mobileSrc={slide.mobileSrc} alt={slide.alt} eager={index === 0} />
+                )}
               </div>
             );
           })

@@ -1,10 +1,10 @@
 "use client";
 
-import { m } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 
 import { BestSellerProductCard } from "@/components/product/BestSellerProductCard";
 import type { Product } from "@/content/products";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 import type { CatalogItem } from "@/lib/catalog";
 import { registerCatalogItems } from "@/lib/catalog-runtime";
 
@@ -16,23 +16,24 @@ export function BestSellersGrid({
   products: Product[];
   catalogItems?: CatalogItem[];
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  useScrollReveal(listRef, 0.2);
+
   useEffect(() => {
     if (catalogItems?.length) registerCatalogItems(catalogItems);
   }, [catalogItems]);
 
   return (
-    <ul className="grid grid-cols-2 gap-3 min-[400px]:gap-4 sm:gap-6 lg:grid-cols-4 lg:gap-5 xl:gap-7">
+    <ul ref={listRef} className="grid grid-cols-2 gap-3 min-[400px]:gap-4 sm:gap-6 lg:grid-cols-4 lg:gap-5 xl:gap-7">
       {products.map((product, index) => (
-        <m.li
+        <li
           key={product.id}
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.6, delay: (index % 4) * 0.08, ease: [0.22, 1, 0.36, 1] }}
+          data-reveal="up"
+          style={{ "--reveal-delay": `${(index % 4) * 0.08}s` } as CSSProperties}
           className="min-w-0"
         >
           <BestSellerProductCard product={product} />
-        </m.li>
+        </li>
       ))}
     </ul>
   );

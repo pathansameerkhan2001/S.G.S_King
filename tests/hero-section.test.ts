@@ -3,6 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { HeroPicture } from "@/components/home/hero/HeroPicture";
 import { HeroSlider } from "@/components/home/hero/HeroSlider";
 import { detectMediaSignature } from "@/lib/admin/media-validation";
 import {
@@ -141,7 +142,14 @@ test("HeroSlider renders image-only carousel markup with no hero headings, copy,
   assert.match(html, /<picture/);
   assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-1-d\.jpg/); // served via the image optimizer
   assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-1-m\.jpg/); // served via the image optimizer
-  assert.match(html, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-2-d\.webp/); // served via the image optimizer
+  // Hidden slides are not in the server HTML: they mount after the page has loaded,
+  // so they never compete with the LCP image. Their images are optimized too.
+  assert.doesNotMatch(html, /banner-2-d\.webp/);
+  const secondSlide = renderToStaticMarkup(
+    React.createElement(HeroPicture, { desktopSrc: slides[1]!.desktopSrc, mobileSrc: slides[1]!.mobileSrc, alt: slides[1]!.alt }),
+  );
+  assert.match(secondSlide, /url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fbanner-2-d\.webp/); // served via the image optimizer
+  assert.match(secondSlide, /loading="lazy"/);
   assert.match(html, /aria-label="Previous slide"/);
   assert.match(html, /aria-label="Next slide"/);
   assert.match(html, /aria-label="Slide 1 of 2"/);
@@ -264,7 +272,7 @@ test("Hero slider persistence normalizes slide order and preserves other homepag
   assert.equal(liveSlides[0]?.id, "slide-2");
 });
 
-test("Hero slider serves optimized responsive images (not the original files), first slide eager", () => {
+test("Hero slider serves optimized responsive images (not the original files), only the first slide in the initial HTML, eager", () => {
   const html = renderToStaticMarkup(
     React.createElement(HeroSlider, {
       slides: [
@@ -276,8 +284,10 @@ test("Hero slider serves optimized responsive images (not the original files), f
   assert.match(html, /srcSet="\/_next\/image\?url=%2Fapi%2Fmedia%2Fhomepage%2F2026%2F12%2Fa-desk\.png&amp;w=640/);
   assert.doesNotMatch(html, /srcSet="\/api\/media\//, "no raw originals in srcset");
   const imgs = html.match(/<img[^>]*>/g) ?? [];
-  assert.equal(imgs.length, 2);
+  assert.equal(imgs.length, 1, "hidden slides are mounted after page load, not downloaded with the LCP image");
   assert.match(imgs[0], /loading="eager"/);
   assert.match(imgs[0], /fetchPriority="high"/i);
-  assert.match(imgs[1], /loading="lazy"/);
+  assert.doesNotMatch(html, /b-desk\.png/);
+  // Both slides' controls are still rendered for the carousel.
+  assert.match(html, /aria-label="Slide 2 of 2"/);
 });

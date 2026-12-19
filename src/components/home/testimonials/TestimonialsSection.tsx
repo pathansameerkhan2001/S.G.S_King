@@ -1,20 +1,24 @@
 "use client";
 
-import { m } from "framer-motion";
 import { Heart } from "lucide-react";
+import { useRef, type CSSProperties } from "react";
 
 import { Mandala } from "@/components/decor/Ornaments";
 import { activeTestimonials, testimonialsSection } from "@/content/testimonials";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 import { TestimonialCard } from "./TestimonialCard";
-
-const ease = [0.22, 1, 0.36, 1] as const;
 
 /**
  * Desktop: 4 across. Tablet: 2 per row. Mobile: swipeable row (≈1.2 cards),
  * contained in its own scroller so the page never overflows.
  */
 export function TestimonialsSection() {
+  const headerRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useScrollReveal(headerRef, 0.6);
+  useScrollReveal(listRef, 0.2);
+
   if (activeTestimonials.length === 0) return null;
 
   return (
@@ -29,11 +33,10 @@ export function TestimonialsSection() {
       />
 
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 lg:px-10 xl:px-16">
-        <m.header
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.6 }}
-          transition={{ duration: 0.7, ease }}
+        <header
+          ref={headerRef}
+          data-reveal="up"
+          style={{ "--reveal-distance": "16px", "--reveal-duration": "0.7s" } as CSSProperties}
           className="mx-auto max-w-5xl text-center"
         >
           <h2
@@ -51,9 +54,10 @@ export function TestimonialsSection() {
             <span className="size-1.5 rotate-45 bg-gold" />
             <span className="h-px w-12 bg-gradient-to-l from-gold/0 to-gold sm:w-20" />
           </div>
-        </m.header>
+        </header>
 
         <ul
+          ref={listRef}
           aria-label="Customer reviews"
           className={[
             "mx-auto mt-8 flex max-w-[1280px] snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
@@ -61,16 +65,14 @@ export function TestimonialsSection() {
           ].join(" ")}
         >
           {activeTestimonials.map((testimonial, index) => (
-            <m.li
+            <li
               key={testimonial.id}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.6, delay: (index % 4) * 0.08, ease }}
+              data-reveal="up"
+              style={{ "--reveal-delay": `${(index % 4) * 0.08}s` } as CSSProperties}
               className="w-[80%] max-w-[320px] shrink-0 snap-center sm:w-auto sm:max-w-none"
             >
               <TestimonialCard testimonial={testimonial} />
-            </m.li>
+            </li>
           ))}
         </ul>
       </div>

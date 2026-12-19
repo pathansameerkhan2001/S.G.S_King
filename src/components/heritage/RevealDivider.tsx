@@ -1,26 +1,19 @@
 "use client";
 
-import { m } from "framer-motion";
+import { useRef } from "react";
 
 import { LeafSprig } from "@/components/decor/Ornaments";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 /** Gold rule + leaf ornament whose lines extend outward when scrolled into view. */
 export function RevealDivider({ className = "" }: { className?: string }) {
-  const line = {
-    hidden: { scaleX: 0, opacity: 0 },
-    show: { scaleX: 1, opacity: 1, transition: { duration: 1.1, ease: [0.22, 1, 0.36, 1] as const } },
-  };
+  const ref = useRef<HTMLDivElement>(null);
+  useScrollReveal(ref, 0.8);
   return (
-    <m.div
-      aria-hidden="true"
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: 0.8 }}
-      className={`flex items-center justify-center gap-2.5 ${className}`}
-    >
-      <m.span variants={line} className="h-px w-16 origin-right bg-gradient-to-r from-gold/0 to-gold sm:w-24" />
+    <div ref={ref} aria-hidden="true" data-reveal="line" className={`flex items-center justify-center gap-2.5 ${className}`}>
+      <span className="reveal-line h-px w-16 origin-right bg-gradient-to-r from-gold/0 to-gold sm:w-24" />
       <LeafSprig className="h-4 w-7 text-gold-deep" />
-      <m.span variants={line} className="h-px w-16 origin-left bg-gradient-to-l from-gold/0 to-gold sm:w-24" />
-    </m.div>
+      <span className="reveal-line h-px w-16 origin-left bg-gradient-to-l from-gold/0 to-gold sm:w-24" />
+    </div>
   );
 }

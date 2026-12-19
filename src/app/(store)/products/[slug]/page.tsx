@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { ItemDetailView } from "@/components/catalog/ItemDetailView";
 import { ItemJsonLd } from "@/components/catalog/ItemJsonLd";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { CardGridSkeleton } from "@/components/ui/Skeletons";
 import { catalogProducts, categoryHref } from "@/lib/catalog";
 import {
   getStorefrontCategory,
@@ -35,7 +33,12 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   };
 }
 
-async function ProductContent({ params }: { params: Promise<{ slug: string }> }) {
+// No <Suspense> or loading.tsx around this page: the slugs come from
+// generateStaticParams, so the whole page is prerendered into the initial HTML (a
+// boundary made React stream the page after a skeleton, delaying LCP and shifting
+// the footer). Slugs added later in the admin render on their first request and
+// are then cached; unknown slugs still show the not-found page via notFound().
+export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {
   const { slug } = await params;
   const item = await getStorefrontProduct(slug);
   if (!item) notFound();
@@ -61,21 +64,5 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         <ItemDetailView itemKey={item.key} item={item} related={related} categoryTitle={category?.name} />
       </div>
     </div>
-  );
-}
-
-export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
-  return (
-    <Suspense
-      fallback={
-        <div className="heritage-paper">
-          <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-10 sm:px-8 lg:px-10">
-            <CardGridSkeleton count={4} />
-          </div>
-        </div>
-      }
-    >
-      <ProductContent params={params} />
-    </Suspense>
   );
 }
