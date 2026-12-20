@@ -8,18 +8,28 @@ type CollectionCardProps = {
   category: Category;
   /** Horizontal layout, used for the odd final card on small screens. */
   wide?: boolean;
+  /** next/image `sizes` for the layout the card is placed in. */
+  sizes?: string;
+  tabIndex?: number;
 };
 
 /**
  * Clickable collection tile. The whole card is one link; its accessible
  * name is the category title (the image is decorative inside the link).
  */
-export function CollectionCard({ category, wide = false }: CollectionCardProps) {
+export function CollectionCard({
+  category,
+  wide = false,
+  sizes = "(min-width: 1280px) 300px, (min-width: 768px) 24vw, 50vw",
+  tabIndex,
+}: CollectionCardProps) {
   const { image } = category;
 
   return (
     <Link
       href={categoryHref(category.slug)}
+      tabIndex={tabIndex}
+      draggable={false}
       className={[
         "group relative flex h-full overflow-hidden rounded-2xl border border-gold/30 bg-ivory",
         "shadow-[0_10px_30px_-20px_rgba(53,23,15,0.45)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
@@ -39,7 +49,8 @@ export function CollectionCard({ category, wide = false }: CollectionCardProps) 
           alt=""
           fill
           unoptimized={image.src.endsWith(".svg")}
-          sizes="(min-width: 1280px) 300px, (min-width: 768px) 24vw, 50vw"
+          sizes={sizes}
+          draggable={false}
           className="object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
         />
         {/* Inner gold hairline frame */}

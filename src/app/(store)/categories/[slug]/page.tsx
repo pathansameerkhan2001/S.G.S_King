@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CategoryPhotoHero } from "@/components/catalog/CategoryPhotoHero";
+import { RelatedCategoriesCarousel } from "@/components/catalog/RelatedCategoriesCarousel";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { DistributorEnquiryForm } from "@/components/wholesale/DistributorEnquiryForm";
@@ -118,31 +118,12 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
 
       {isWholesale && <ProductGallerySection />}
 
-      <section aria-labelledby="related-categories" className="border-t border-gold/25 bg-cream/60 py-12 sm:py-16">
-        <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 lg:px-10">
+      <section aria-labelledby="related-categories" className="overflow-hidden border-t border-gold/25 bg-cream/60 py-12 sm:py-16">
+        <div className="px-4">
           <SectionHeading id="related-categories" eyebrow="Explore more" title="Related Categories" />
-          <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
-            {related.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={categoryHref(c.slug)}
-                  className="group flex h-full flex-col items-center gap-2 rounded-2xl border border-gold/30 bg-ivory p-3 text-center transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-gold/70"
-                >
-                  <span className="relative aspect-square w-full max-w-24 overflow-hidden rounded-full border border-gold/40">
-                    <Image
-                      src={c.image.src}
-                      alt=""
-                      fill
-                      unoptimized={c.image.src.endsWith(".svg")}
-                      sizes="96px"
-                      className="scale-125 object-cover object-[50%_60%]"
-                    />
-                  </span>
-                  <span className="font-display text-[1rem] font-semibold leading-tight text-burgundy">{c.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        </div>
+        <div className="mx-auto mt-5 w-full max-w-[1600px]">
+          <RelatedCategoriesCarousel categories={related} />
         </div>
       </section>
     </>

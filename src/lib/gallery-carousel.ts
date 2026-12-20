@@ -1,5 +1,5 @@
 /**
- * Motion engine for the wholesale product gallery.
+ * Motion engine for the moving carousels (wholesale product gallery, related categories).
  *
  * Every card runs the same infinite transform animation, offset by its place in
  * the line. A card leaves on the left and re-enters on the right while it is far
@@ -10,7 +10,7 @@
  * "Position" is the (fractional) index of the card in the centre.
  */
 
-/** Time for the line to advance by one card. */
+/** Default time for the line to advance by one card. */
 export const STEP_MS = 3200;
 const GLIDE_MS = 650;
 
@@ -41,21 +41,35 @@ export function cardDistance(index: number, position: number, count: number) {
   return mod(index - position + count / 2, count) - count / 2;
 }
 
+/** Evenly spaced, equally sized cards: here `--w` is one card plus its gap. */
+export function rowTransform(d: number) {
+  return `translate3d(calc(var(--w) * ${d.toFixed(4)}), 0, 0)`;
+}
+
+/** How cards are placed: `showcase` enlarges the centre card, `row` keeps all cards equal. */
+export type CarouselPath = "showcase" | "row";
+export const pathTransform = { showcase: cardTransform, row: rowTransform } as const;
+
 /** One full trip from the far right to the far left. */
-export function cardKeyframes(count: number): Keyframe[] {
-  const samples = count * 4;
+export function cardKeyframes(count: number, path: CarouselPath = "showcase"): Keyframe[] {
+  const samples = path === "row" ? 1 : count * 4; // a row moves in a straight line
   return Array.from({ length: samples + 1 }, (_, i) => ({
-    transform: cardTransform(count / 2 - (i / samples) * count),
+    transform: pathTransform[path](count / 2 - (i / samples) * count),
   }));
 }
 
 export type GalleryController = ReturnType<typeof createGalleryController>;
 
-export function createGalleryController(cards: HTMLElement[], reducedMotion: boolean) {
+export function createGalleryController(
+  cards: HTMLElement[],
+  reducedMotion: boolean,
+  path: CarouselPath = "showcase",
+  stepMs = STEP_MS,
+) {
   const count = cards.length;
-  const keyframes = cardKeyframes(count);
+  const keyframes = cardKeyframes(count, path);
   const animations = cards.map((card) => {
-    const animation = card.animate(keyframes, { duration: count * STEP_MS, iterations: Infinity });
+    const animation = card.animate(keyframes, { duration: count * stepMs, iterations: Infinity });
     animation.pause();
     return animation;
   });
@@ -65,10 +79,10 @@ export function createGalleryController(cards: HTMLElement[], reducedMotion: boo
 
   const seek = (position: number) => {
     animations.forEach((animation, i) => {
-      animation.currentTime = mod(count / 2 - i + position, count) * STEP_MS;
+      animation.currentTime = mod(count / 2 - i + position, count) * stepMs;
     });
   };
-  const position = () => mod(Number(animations[0].currentTime ?? 0) / STEP_MS - count / 2, count);
+  const position = () => mod(Number(animations[0].currentTime ?? 0) / stepMs - count / 2, count);
 
   const sync = () => {
     if (!reducedMotion && holds.size === 0 && target === null) {

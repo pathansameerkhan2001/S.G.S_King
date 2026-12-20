@@ -1,12 +1,11 @@
 "use client";
 
-import { useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { GALLERY_IMAGE } from "@/content/wholesale-gallery";
-import { cardDistance, cardTransform, createGalleryController, type GalleryController } from "@/lib/gallery-carousel";
+import { useMovingCarousel } from "@/hooks/useMovingCarousel";
+import { cardDistance, cardTransform } from "@/lib/gallery-carousel";
 
 type Photo = { readonly src: string; readonly alt: string };
 
@@ -16,95 +15,15 @@ const imageSizes = "(min-width: 1280px) 210px, (min-width: 1024px) 20vw, (min-wi
 
 /** Each dot stands for two neighbouring products, which keeps dots large enough to tap on phones. */
 const PER_DOT = 2;
-const DRAG_THRESHOLD = 8;
 
 /** On phones the arrows sit beside the dots so they never cover the packaging. */
 const arrow =
   "absolute top-full z-10 mt-3 grid size-11 sm:top-1/2 sm:mt-0 sm:-translate-y-1/2 cursor-pointer place-items-center rounded-full border border-gold/50 bg-ivory/95 text-burgundy shadow-[0_8px_20px_-8px_rgba(101,10,22,0.55)] transition-colors duration-300 hover:border-burgundy hover:bg-burgundy hover:text-ivory lg:size-12";
 
 export function ProductGalleryCarousel({ photos }: { photos: readonly Photo[] }) {
-  const reduceMotion = useReducedMotion() ?? false;
   const count = photos.length;
-  const frameRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const controllerRef = useRef<GalleryController | null>(null);
-  const dragRef = useRef<{ id: number; x: number; time: number; from: number; to: number; speed: number; width: number; moved: boolean } | null>(null);
-  const [active, setActive] = useState(0);
-  // Photos waiting outside the frame are fetched once the gallery is nearly on screen.
-  const [loadAll, setLoadAll] = useState(false);
-
-  useEffect(() => {
-    const frame = frameRef.current;
-    const list = listRef.current;
-    if (!frame || !list) return;
-    const controller = createGalleryController(Array.from(list.children) as HTMLElement[], reduceMotion);
-    controllerRef.current = controller;
-
-    const near = new IntersectionObserver(
-      ([entry]) => {
-        controller.hold("offscreen", !entry.isIntersecting);
-        if (entry.isIntersecting) setLoadAll(true);
-      },
-      { rootMargin: "150px 0px" },
-    );
-    near.observe(frame);
-    // The dots only need an occasional look at the position, not a per-frame update.
-    const timer = window.setInterval(() => setActive(controller.current()), 300);
-
-    return () => {
-      window.clearInterval(timer);
-      near.disconnect();
-      controller.destroy();
-      controllerRef.current = null;
-    };
-  }, [count, reduceMotion]);
-
-  const step = (direction: -1 | 1) => {
-    controllerRef.current?.step(direction);
-    setActive(controllerRef.current?.current() ?? 0);
-  };
-  const goTo = (index: number) => {
-    controllerRef.current?.goTo(index);
-    setActive(index);
-  };
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    step(event.key === "ArrowLeft" ? -1 : 1);
-  };
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    const controller = controllerRef.current;
-    const card = listRef.current?.firstElementChild as HTMLElement | null;
-    if (!controller || !card || dragRef.current || !event.isPrimary || event.button !== 0) return;
-    const from = controller.dragStart();
-    dragRef.current = { id: event.pointerId, x: event.clientX, time: event.timeStamp, from, to: from, speed: 0, width: card.offsetWidth, moved: false };
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    if (!drag.moved) {
-      if (Math.abs(dx) < DRAG_THRESHOLD) return;
-      drag.moved = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    const to = drag.from - dx / drag.width;
-    const elapsed = event.timeStamp - drag.time;
-    if (elapsed > 0) drag.speed = (to - drag.to) / elapsed;
-    drag.to = to;
-    drag.time = event.timeStamp;
-    controllerRef.current?.dragTo(to);
-  };
-  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    dragRef.current = null;
-    // A flick carries on to the next product; a slow drag settles on the closest one.
-    const flick = event.timeStamp - drag.time < 80 && Math.abs(drag.speed) > 0.001 ? Math.sign(drag.speed) * 0.5 : 0;
-    controllerRef.current?.dragEnd(Math.round(drag.to + flick));
-  };
+  // Photos waiting outside the frame are fetched once the gallery is nearly on screen (`seen`).
+  const { frameRef, listRef, active, seen, step, goTo, regionProps, dragProps } = useMovingCarousel({ count, trackActive: true });
 
   return (
     <div
@@ -112,21 +31,13 @@ export function ProductGalleryCarousel({ photos }: { photos: readonly Photo[] })
       aria-roledescription="carousel"
       aria-label="SGS King Foods product photos"
       className="relative"
-      onKeyDown={onKeyDown}
-      onPointerEnter={(e) => e.pointerType === "mouse" && controllerRef.current?.hold("hover", true)}
-      onPointerLeave={(e) => e.pointerType === "mouse" && controllerRef.current?.hold("hover", false)}
-      // Keyboard users get the same pause while they are on the controls.
-      onFocus={(e) => controllerRef.current?.hold("focus", e.target.matches(":focus-visible"))}
-      onBlur={() => controllerRef.current?.hold("focus", false)}
+      {...regionProps}
     >
       <div className="relative rounded-[1.75rem] border border-gold/70 bg-gradient-to-b from-ivory to-cream-deep/60 shadow-soft sm:rounded-[2.25rem]">
         <div
           ref={frameRef}
           className="@container cursor-grab touch-pan-y select-none overflow-hidden rounded-[inherit] pb-10 pt-7 active:cursor-grabbing sm:pb-12 sm:pt-9"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
+          {...dragProps}
         >
           <ul ref={listRef} className={`relative h-[calc(var(--w)*4/3)] ${cardWidth}`}>
             {photos.map((photo, index) => (
@@ -143,7 +54,7 @@ export function ProductGalleryCarousel({ photos }: { photos: readonly Photo[] })
                   width={GALLERY_IMAGE.width}
                   height={GALLERY_IMAGE.height}
                   sizes={imageSizes}
-                  loading={loadAll ? "eager" : "lazy"}
+                  loading={seen ? "eager" : "lazy"}
                   draggable={false}
                   className="aspect-[3/4] w-full rounded-2xl bg-cream object-contain shadow-card ring-1 ring-gold/60"
                 />
