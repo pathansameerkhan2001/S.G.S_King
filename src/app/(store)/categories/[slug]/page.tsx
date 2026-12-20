@@ -7,6 +7,7 @@ import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CategoryPhotoHero } from "@/components/catalog/CategoryPhotoHero";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { DistributorEnquiryForm } from "@/components/wholesale/DistributorEnquiryForm";
 import { categories as staticCategories, categoryHref } from "@/content/categories";
 import {
   getStorefrontCatalogData,
@@ -14,6 +15,7 @@ import {
   getStorefrontItemsInCategory,
 } from "@/lib/server/storefront-catalog";
 import { getCategoryHero } from "@/content/category-heroes";
+import { WHOLESALE_CATEGORY_SLUG } from "@/content/wholesale";
 
 export function generateStaticParams() {
   return staticCategories.map((c) => ({ slug: c.slug }));
@@ -43,9 +45,11 @@ export async function generateMetadata({ params }: PageProps<"/categories/[slug]
 // are then cached; unknown slugs still show the not-found page via notFound().
 export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
   const { slug } = await params;
+  // Wholesale & Distribution is an enquiry page, not a product listing.
+  const isWholesale = slug === WHOLESALE_CATEGORY_SLUG;
   const [{ categories }, items] = await Promise.all([
     getStorefrontCatalogData(),
-    getStorefrontItemsInCategory(slug),
+    isWholesale ? Promise.resolve([]) : getStorefrontItemsInCategory(slug),
   ]);
   const category = categories.find((c) => c.slug === slug);
   if (!category) notFound();
@@ -83,18 +87,33 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         </PageHero>
       )}
 
-      <section aria-label={`${category.name} products`} className="heritage-paper">
-        <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-          <CatalogBrowser
-            items={items}
-            categories={categoryOptions}
-            showCategoryFilter={false}
-            showTypeFilter={false}
-            searchPlaceholder={`Search ${category.name}…`}
-            emptyMessage={items.length === 0 ? "Products in this category are coming soon." : "No products match your filters."}
-          />
-        </div>
-      </section>
+      {isWholesale ? (
+        <section aria-labelledby="distributor-enquiry" className="heritage-paper">
+          <div className="mx-auto w-full max-w-[960px] px-4 py-10 sm:px-8 sm:py-14 lg:px-10 lg:py-16">
+            <SectionHeading id="distributor-enquiry" eyebrow="Partner with us" title="Become an SGS King Foods Distributor" />
+            <p className="mx-auto mt-4 max-w-2xl text-pretty text-center font-sans text-[0.98rem] leading-relaxed text-ink/85 sm:text-[1.05rem]">
+              Interested in partnering with SGS King Foods? Share your details and our team will connect with you to discuss
+              wholesale pricing, distribution opportunities and partnership requirements.
+            </p>
+            <div className="mt-8 rounded-2xl border border-gold/35 bg-ivory p-5 shadow-soft sm:mt-10 sm:p-8 lg:p-10">
+              <DistributorEnquiryForm />
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section aria-label={`${category.name} products`} className="heritage-paper">
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+            <CatalogBrowser
+              items={items}
+              categories={categoryOptions}
+              showCategoryFilter={false}
+              showTypeFilter={false}
+              searchPlaceholder={`Search ${category.name}…`}
+              emptyMessage={items.length === 0 ? "Products in this category are coming soon." : "No products match your filters."}
+            />
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="related-categories" className="border-t border-gold/25 bg-cream/60 py-12 sm:py-16">
         <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 lg:px-10">
