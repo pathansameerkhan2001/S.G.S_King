@@ -8,6 +8,7 @@ import { CategoryPhotoHero } from "@/components/catalog/CategoryPhotoHero";
 import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { DistributorEnquiryForm } from "@/components/wholesale/DistributorEnquiryForm";
+import { ProductGallerySection } from "@/components/wholesale/ProductGallerySection";
 import { categories as staticCategories, categoryHref } from "@/content/categories";
 import {
   getStorefrontCatalogData,
@@ -114,6 +115,8 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
           </div>
         </section>
       )}
+
+      {isWholesale && <ProductGallerySection />}
 
       <section aria-labelledby="related-categories" className="border-t border-gold/25 bg-cream/60 py-12 sm:py-16">
         <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 lg:px-10">
