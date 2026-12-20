@@ -150,6 +150,12 @@ export async function saveHomepage(_prev: ActionState, formData: FormData): Prom
 }
 
 // ---------------------------------------------------------------- reviews
+function refreshReviews() {
+  updateTag("reviews");
+  revalidatePath("/");
+  revalidatePath("/admin/reviews");
+}
+
 export async function saveReview(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
   const payload = readPayload<{ etag: string | null; data: Record<string, unknown> }>(formData);
@@ -175,7 +181,7 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
   } catch (e) {
     return actionError(e);
   }
-  revalidatePath("/admin/reviews");
+  refreshReviews();
   redirect(`/admin/reviews?saved=${encodeURIComponent(parsed.data.customerName)}`);
 }
 
@@ -189,7 +195,7 @@ export async function removeReview(formData: FormData) {
   } catch (e) {
     error = actionError(e).message;
   }
-  revalidatePath("/admin/reviews");
+  refreshReviews();
   redirect(error ? `/admin/reviews?error=${encodeURIComponent(error)}` : "/admin/reviews?deleted=1");
 }
 

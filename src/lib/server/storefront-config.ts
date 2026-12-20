@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import type { Testimonial } from "@/content/testimonials";
 import type { AnnouncementBarConfig, HeroSliderConfig } from "@/lib/admin/schemas";
 import {
   DEFAULT_ANNOUNCEMENT_BAR_CONFIG,
@@ -9,6 +10,7 @@ import {
   resolveAnnouncementBarConfig,
   resolveHeroSliderConfig,
 } from "@/lib/storefront/cms";
+import { publishedTestimonials } from "@/lib/storefront/reviews";
 
 import { ConfigError } from "./env";
 import { readDoc } from "./repo/documents";
@@ -63,5 +65,25 @@ export async function getStorefrontHeroSlider(): Promise<HeroSliderConfig> {
       console.error("[storefront] failed to read hero slider config, using safe fallback", e);
     }
     return DEFAULT_HERO_SLIDER_CONFIG;
+  }
+}
+
+/**
+ * Published customer reviews from Admin (`config/reviews.json` in S3), cached with
+ * `cacheTag("reviews")` and invalidated immediately when a review is saved or deleted.
+ */
+export async function getStorefrontReviews(): Promise<Testimonial[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("reviews");
+
+  try {
+    const doc = await readDoc("reviews");
+    return publishedTestimonials(doc.data);
+  } catch (e) {
+    if (!isRecoverableBackendError(e)) {
+      console.error("[storefront] failed to read customer reviews, hiding the section", e);
+    }
+    return [];
   }
 }

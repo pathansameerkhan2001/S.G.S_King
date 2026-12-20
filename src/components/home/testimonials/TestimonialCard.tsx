@@ -1,4 +1,4 @@
-import { BadgeCheck, Camera, Star } from "lucide-react";
+import { BadgeCheck, Quote, Star } from "lucide-react";
 import Image from "next/image";
 
 import type { Testimonial } from "@/content/testimonials";
@@ -9,24 +9,20 @@ export function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
 
   return (
     <article className="group flex h-full flex-col items-center rounded-[1.5rem] border border-gold/25 bg-ivory p-4 text-center shadow-[0_14px_36px_-24px_rgba(53,23,15,0.5)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-1.5 hover:border-gold/60 hover:shadow-[0_26px_48px_-26px_rgba(101,10,22,0.45)] sm:p-5">
-      {/* Review image: fixed portrait ratio (phone screenshots), never distorted */}
-      <div className="relative aspect-[9/16] w-full max-w-[200px] overflow-hidden rounded-xl">
+      {/* Same portrait frame on every card; the whole photo is shown, never cropped or stretched */}
+      <div className="relative aspect-[3/4] w-full max-w-[267px] overflow-hidden rounded-xl">
         {reviewImage ? (
           <Image
             src={reviewImage.src}
             alt={reviewImage.alt}
             fill
-            sizes="200px"
-            className="bg-ink object-contain transition-transform duration-700 group-hover:scale-[1.03]"
+            sizes="267px"
+            className="bg-cream object-contain transition-transform duration-700 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-gold/60 bg-gradient-to-b from-gold-pale/80 via-cream to-gold-pale/50">
-            <span className="grid size-12 place-items-center rounded-full border border-gold/50 bg-ivory/80 text-gold-deep">
-              <Camera aria-hidden="true" className="size-5" strokeWidth={1.6} />
-            </span>
-            <span className="px-3 font-sans text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-umber/80">
-              Customer review image
-            </span>
+          // Text-only review: a decorative quote mark instead of an "image missing" box.
+          <div aria-hidden="true" className="grid size-full place-items-center rounded-xl border border-gold/30 bg-gradient-to-b from-gold-pale/80 via-cream to-gold-pale/50">
+            <Quote className="size-14 fill-gold/25 text-gold/60" strokeWidth={1.2} />
           </div>
         )}
       </div>
@@ -54,17 +50,11 @@ export function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
           {testimonial.customerName}
           {testimonial.location && <span className="font-normal text-umber">, {testimonial.location}</span>}
         </p>
-        {testimonial.isDemo ? (
-          <span className="rounded-full border border-gold/50 bg-gold-pale/60 px-2.5 py-0.5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-umber">
-            Sample review
+        {testimonial.verified && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ea] px-2.5 py-0.5 font-sans text-[0.7rem] font-semibold text-[#2f7a3d]">
+            <BadgeCheck aria-hidden="true" className="size-3.5" />
+            Verified Customer
           </span>
-        ) : (
-          testimonial.verified && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ea] px-2.5 py-0.5 font-sans text-[0.7rem] font-semibold text-[#2f7a3d]">
-              <BadgeCheck aria-hidden="true" className="size-3.5" />
-              Verified Customer
-            </span>
-          )
         )}
       </footer>
     </article>

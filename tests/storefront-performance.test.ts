@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { Reveal } from "@/components/heritage/Reveal";
 import { RevealDivider } from "@/components/heritage/RevealDivider";
-import { TestimonialsSection } from "@/components/home/testimonials/TestimonialsSection";
+import { TestimonialsView } from "@/components/home/testimonials/TestimonialsView";
 
 import nextConfig from "../next.config";
 
@@ -35,7 +35,11 @@ test("Prerendered storefront routes have no route-level loading.tsx (it held the
 
 test("Scroll-reveal sections are visible in the server HTML (never hidden until JavaScript runs)", () => {
   const html = [
-    renderToStaticMarkup(createElement(TestimonialsSection)),
+    renderToStaticMarkup(
+      createElement(TestimonialsView, {
+        testimonials: [{ id: "rev_1", customerName: "Test", reviewText: "Good", reviewImage: null, rating: 5, verified: false }],
+      }),
+    ),
     renderToStaticMarkup(createElement(RevealDivider)),
     renderToStaticMarkup(createElement(RevealEl, { delay: 0.1 }, "About us")),
     renderToStaticMarkup(createElement(RevealEl, { as: "li" }, "Value")),
