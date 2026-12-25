@@ -7,17 +7,14 @@ import { Mandala } from "@/components/decor/Ornaments";
 import { testimonialsSection, type Testimonial } from "@/content/testimonials";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 
-import { TestimonialCard } from "./TestimonialCard";
+import { TestimonialsCarousel } from "./TestimonialsCarousel";
 
-/**
- * Desktop: 4 across. Tablet: 2 per row. Mobile: swipeable row (≈1.2 cards),
- * contained in its own scroller so the page never overflows. Short rows are centred.
- */
+/** Section heading and decoration around the moving reviews (see TestimonialsCarousel). */
 export function TestimonialsView({ testimonials }: { testimonials: Testimonial[] }) {
   const headerRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   useScrollReveal(headerRef, 0.6);
-  useScrollReveal(listRef, 0.2);
+  useScrollReveal(carouselRef, 0.1);
 
   if (testimonials.length === 0) return null;
 
@@ -56,25 +53,9 @@ export function TestimonialsView({ testimonials }: { testimonials: Testimonial[]
           </div>
         </header>
 
-        <ul
-          ref={listRef}
-          aria-label="Customer reviews"
-          className={[
-            "mx-auto mt-8 flex max-w-[1280px] justify-center-safe snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            "sm:mt-10 sm:snap-none sm:flex-wrap sm:gap-6 sm:overflow-visible lg:gap-5 xl:gap-7",
-          ].join(" ")}
-        >
-          {testimonials.map((testimonial, index) => (
-            <li
-              key={testimonial.id}
-              data-reveal="up"
-              style={{ "--reveal-delay": `${(index % 4) * 0.08}s` } as CSSProperties}
-              className="w-[80%] max-w-[320px] shrink-0 snap-center sm:w-[calc((100%-1.5rem)/2)] sm:max-w-none lg:w-[calc((100%-3*1.25rem)/4)] xl:w-[calc((100%-3*1.75rem)/4)]"
-            >
-              <TestimonialCard testimonial={testimonial} />
-            </li>
-          ))}
-        </ul>
+        <div ref={carouselRef} data-reveal="up">
+          <TestimonialsCarousel testimonials={testimonials} />
+        </div>
       </div>
     </section>
   );

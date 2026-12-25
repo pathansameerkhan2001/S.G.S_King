@@ -3,7 +3,13 @@ import Image from "next/image";
 
 import type { Testimonial } from "@/content/testimonials";
 
-export function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
+type TestimonialCardProps = {
+  testimonial: Testimonial;
+  /** Load the photo now instead of when the card is on screen (cards that slide into view). */
+  eager?: boolean;
+};
+
+export function TestimonialCard({ testimonial, eager = false }: TestimonialCardProps) {
   const { reviewImage, rating } = testimonial;
   const stars = Math.max(0, Math.min(5, Math.round(rating)));
 
@@ -17,6 +23,7 @@ export function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
             alt={reviewImage.alt}
             fill
             sizes="267px"
+            loading={eager ? "eager" : "lazy"}
             className="bg-cream object-contain transition-transform duration-700 group-hover:scale-[1.03]"
           />
         ) : (
