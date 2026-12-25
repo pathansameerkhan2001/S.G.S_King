@@ -51,6 +51,8 @@ type CatalogBrowserProps = {
   /** Keep filters in the URL (?q=&category=&type=&price=&sort=) so results can be shared. */
   syncUrl?: boolean;
   pageSize?: number;
+  /** Leading products visible when the page opens (see CatalogGrid). */
+  eagerCount?: number;
   /** Called when the visible result count changes (e.g. for headings). */
   emptyMessage?: string;
 };
@@ -96,6 +98,7 @@ export function CatalogBrowser({
   searchPlaceholder = "Search products…",
   syncUrl = false,
   pageSize = 12,
+  eagerCount,
   emptyMessage = "No products match your filters.",
 }: CatalogBrowserProps) {
   const [state, setState] = useState<BrowserState>({ ...emptyState, ...initial });
@@ -302,7 +305,7 @@ export function CatalogBrowser({
         <div className="mt-5">
           {results.length > 0 ? (
             <>
-              <CatalogGrid items={shown} columns={3} label="Products" />
+              <CatalogGrid items={shown} columns={3} label="Products" eagerCount={eagerCount} />
               {visibleCount < results.length && (
                 <div className="mt-8 text-center">
                   <button

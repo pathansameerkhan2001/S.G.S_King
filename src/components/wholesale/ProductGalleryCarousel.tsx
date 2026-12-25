@@ -11,7 +11,7 @@ type Photo = { readonly src: string; readonly alt: string };
 
 /** Centre-card width: ≈1.5 cards in view on mobile, ≈3.5 tablet, ≈5 laptop, ≈7 desktop. */
 const cardWidth = "[--w:64cqw] sm:[--w:40cqw] md:[--w:28cqw] lg:[--w:20cqw] xl:[--w:15.5cqw]";
-const imageSizes = "(min-width: 1280px) 210px, (min-width: 1024px) 20vw, (min-width: 768px) 28vw, (min-width: 640px) 40vw, 60vw";
+const imageSizes = "(min-width: 1280px) 210px, (min-width: 1024px) 20vw, (min-width: 768px) 28vw, (min-width: 640px) 40vw, 54vw";
 
 /** Each dot stands for two neighbouring products, which keeps dots large enough to tap on phones. */
 const PER_DOT = 2;

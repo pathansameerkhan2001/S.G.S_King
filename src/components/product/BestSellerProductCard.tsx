@@ -41,7 +41,8 @@ export function BestSellerProductCard({ product, showWishlist = true }: BestSell
               alt=""
               fill
               unoptimized={image.src.endsWith(".svg")}
-              sizes="(min-width: 1280px) 300px, (min-width: 1024px) 23vw, 48vw"
+              // Width the photo is drawn at: the card minus its padding.
+              sizes="(min-width: 1280px) 270px, (min-width: 1024px) calc(23vw - 32px), (min-width: 640px) calc(48vw - 50px), calc(50vw - 48px)"
               className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] object-contain object-center p-3 sm:p-4"
             />
           ) : (

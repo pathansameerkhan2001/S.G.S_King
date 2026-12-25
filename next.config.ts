@@ -14,8 +14,12 @@ const nextConfig: NextConfig = {
     ],
     formats: ["image/avif", "image/webp"],
     qualities: [70, 75],
-    // Smaller card-sized widths so product cards never download large files.
-    imageSizes: [32, 48, 64, 96, 128, 160, 256, 320, 384],
+    // Every width is a separate file that is generated the first time somebody needs it
+    // (up to ~3 s), so a short list means visitors share files that already exist. 480
+    // covers two-column product cards on 3x phones, which otherwise jumped to 640.
+    // Admin previews use 256, 384, 640 and 1080 (PreviewWidth): keep those.
+    imageSizes: [96, 192, 256, 320, 384, 480],
+    deviceSizes: [640, 828, 1080, 1200, 1920, 2560],
     // Product originals are a few MB at most; refuse anything absurd.
     maximumResponseBody: 25_000_000,
   },

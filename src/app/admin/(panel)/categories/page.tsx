@@ -103,7 +103,7 @@ async function CategoriesContent({ searchParams }: { searchParams: Promise<Recor
                       <div className="size-10 shrink-0 overflow-hidden rounded-lg border border-gold/30 bg-cream">
                         {thumb ? (
                           // eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL or built-in SVG
-                          <img src={thumb} alt={c.name} className="size-full object-cover" />
+                          <img src={thumb} alt={c.name} loading="lazy" decoding="async" className="size-full object-cover" />
                         ) : (
                           <span className="grid size-full place-items-center text-[0.6rem] text-umber">—</span>
                         )}

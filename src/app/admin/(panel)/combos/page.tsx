@@ -114,7 +114,7 @@ async function CombosContent({ searchParams }: { searchParams: Promise<Record<st
                     <div className="flex items-center gap-3">
                       {thumb ? (
                         /* eslint-disable-next-line @next/next/no-img-element -- admin thumbnail from signed S3 or static asset */
-                        <img src={thumb} alt={c.name} className="size-10 shrink-0 rounded-lg border border-gold/30 bg-ivory object-cover" />
+                        <img src={thumb} alt={c.name} loading="lazy" decoding="async" className="size-10 shrink-0 rounded-lg border border-gold/30 bg-ivory object-cover" />
                       ) : (
                         <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-gold/30 bg-cream/60 font-display text-xs text-umber">
                           Cmb

@@ -22,7 +22,8 @@ export function TestimonialCard({ testimonial, eager = false }: TestimonialCardP
             src={reviewImage.src}
             alt={reviewImage.alt}
             fill
-            sizes="267px"
+            // Phone screenshots: tall, so they are drawn about 200px wide inside the frame.
+            sizes="210px"
             loading={eager ? "eager" : "lazy"}
             className="bg-cream object-contain transition-transform duration-700 group-hover:scale-[1.03]"
           />

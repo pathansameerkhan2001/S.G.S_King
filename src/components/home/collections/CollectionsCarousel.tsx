@@ -24,6 +24,8 @@ const REAL_COPY = 1;
 
 const itemWidth =
   "w-[clamp(150px,44vw,196px)] sm:w-[220px] md:w-[236px] lg:w-[260px] xl:w-[280px]";
+/** Same widths as `itemWidth`, for the image srcset. */
+const imageSizes = "(min-width: 1280px) 280px, (min-width: 1024px) 260px, (min-width: 768px) 236px, (min-width: 640px) 220px, (min-width: 446px) 196px, 44vw";
 const gap = "gap-3 sm:gap-5 xl:gap-7";
 
 /**
@@ -41,7 +43,7 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
   const period = useRef(0); // width of one copy including the trailing gap
   const pos = useRef(0);
   const lastWritten = useRef(-1);
-  const flags = useRef({ hover: false, touch: false, focus: false, inView: true, holdUntil: 0 });
+  const flags = useRef({ hover: false, touch: false, focus: false, holdUntil: 0 });
   const autoplay = useRef(true);
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
     const f = flags.current;
 
     let raf = 0;
-    let last = performance.now();
+    let last = 0;
     let velocity = 0;
 
     const tick = (now: number) => {
@@ -107,7 +109,7 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
       }
 
       const running =
-        autoplay.current && !f.hover && !f.touch && !f.focus && f.inView && now >= f.holdUntil;
+        autoplay.current && !f.hover && !f.touch && !f.focus && now >= f.holdUntil;
       velocity += ((running ? SPEED : 0) - velocity) * Math.min(1, dt * EASE_RATE);
 
       if (velocity > 0.05) {
@@ -119,7 +121,6 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
 
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
 
     // Manual scrolling past either edge of the middle band: re-centre silently.
     const onScroll = () => {
@@ -152,8 +153,12 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
       if (!el.contains(e.relatedTarget as Node | null)) f.focus = false;
     };
 
-    const io = new IntersectionObserver(([entry]) => {
-      f.inView = entry.isIntersecting;
+    // The loop runs only while the row is on screen, so it costs nothing elsewhere on the page.
+    const io = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(raf);
+      if (!entries[entries.length - 1].isIntersecting) return;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
     });
     io.observe(el);
 
@@ -212,7 +217,7 @@ export function CollectionsCarousel({ categories = staticCategories }: { categor
             >
               {categories.map((category) => (
                 <li key={category.slug} className={`shrink-0 ${itemWidth}`}>
-                  <CollectionCard category={category} />
+                  <CollectionCard category={category} sizes={imageSizes} />
                 </li>
               ))}
             </ul>

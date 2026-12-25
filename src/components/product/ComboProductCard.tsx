@@ -40,7 +40,9 @@ export function ComboProductCard({ combo, onQuickView }: ComboProductCardProps) 
               alt=""
               fill
               unoptimized={combo.image.src.endsWith(".svg")}
-              sizes="(min-width: 1280px) 300px, (min-width: 1024px) 31vw, (min-width: 640px) 44vw, 80vw"
+              // The box is 4:3 and photos are square or portrait, so they are drawn at about
+              // its height, not its width.
+              sizes="(min-width: 1280px) 200px, (min-width: 1024px) 21vw, (min-width: 640px) 30vw, 50vw"
               className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] object-contain object-center p-3 sm:p-4"
             />
           ) : (

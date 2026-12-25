@@ -6,6 +6,7 @@ import { categories as staticCategories } from "@/content/categories";
 import { sortOptions, type CatalogItem, type CatalogKind, type SortKey } from "@/lib/catalog";
 
 import { CatalogBrowser, priceRanges, type BrowserState } from "./CatalogBrowser";
+import { SHOP_EAGER_COUNT } from "./CatalogGrid";
 
 type CategoryOption = { slug: string; name: string };
 const list = (value: string | null) => (value ? value.split(",").filter(Boolean) : []);
@@ -47,6 +48,7 @@ export function UrlCatalogBrowser({
       categories={categories}
       initial={stateFromParams(new URLSearchParams(params.toString()), categories)}
       syncUrl
+      eagerCount={SHOP_EAGER_COUNT}
       searchPlaceholder="Search all products and combos…"
     />
   );

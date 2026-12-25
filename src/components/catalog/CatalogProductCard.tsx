@@ -17,7 +17,14 @@ import { resolveRuntimeCategoryName } from "@/lib/catalog-runtime";
  * Card for any catalogue item (product or combo), used by the shop,
  * category, search, wishlist and related-product grids.
  */
-export function CatalogProductCard({ item, headingLevel = "h3" }: { item: CatalogItem; headingLevel?: "h2" | "h3" }) {
+type CatalogProductCardProps = {
+  item: CatalogItem;
+  headingLevel?: "h2" | "h3";
+  /** Card is on screen when the page opens: load its photo straight away. */
+  eager?: boolean;
+};
+
+export function CatalogProductCard({ item, headingLevel = "h3", eager = false }: CatalogProductCardProps) {
   const [variantId, setVariantId] = useState(item.variants[0].id);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const variant = getVariant(item, variantId);
@@ -36,7 +43,10 @@ export function CatalogProductCard({ item, headingLevel = "h3" }: { item: Catalo
               alt=""
               fill
               unoptimized={image.src.endsWith(".svg")}
-              sizes="(min-width: 1280px) 280px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 48vw"
+              // Width the photo is drawn at: the card minus its padding (one column below 360px).
+              sizes="(min-width: 1280px) 290px, (min-width: 1024px) calc(30vw - 32px), (min-width: 640px) calc(48vw - 50px), (min-width: 360px) calc(50vw - 48px), calc(100vw - 56px)"
+              loading={eager ? "eager" : "lazy"}
+              fetchPriority={eager ? "high" : undefined}
               className="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05] object-contain object-center p-3 sm:p-4"
             />
           ) : (

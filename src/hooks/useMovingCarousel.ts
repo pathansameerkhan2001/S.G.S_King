@@ -43,7 +43,9 @@ export function useMovingCarousel({ count, path = "showcase", stepMs = STEP_MS, 
 
     let timer = 0;
     const near = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        // A fast jump can queue "off" and "on" together: the latest one counts.
+        const entry = entries[entries.length - 1];
         controller.hold("offscreen", !entry.isIntersecting);
         window.clearInterval(timer);
         if (!entry.isIntersecting) return;

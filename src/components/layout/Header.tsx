@@ -83,7 +83,7 @@ export function Header({ categories = staticCategories }: { categories?: readonl
     <header
       className={`sticky top-0 z-40 transition-[background-color,box-shadow,border-color] duration-300 ${
         scrolled
-          ? "border-b border-gold/25 bg-ivory/95 shadow-[0_8px_30px_-18px_rgba(53,23,15,0.45)] backdrop-blur-md"
+          ? "border-b border-gold/25 bg-ivory/95 shadow-[0_8px_30px_-18px_rgba(53,23,15,0.45)] lg:backdrop-blur-md"
           : "border-b border-transparent bg-ivory"
       }`}
     >
